@@ -766,6 +766,23 @@
     });
     return roundMoney(cash);
   }
+  function nextMonthCash(view, gift, slot, today) {
+    today = today || todayStr();
+    const nextStart = addMonths(monthStart(today), 1);
+    if (!nextStart) return 0;
+    const nextEnd = monthEnd(nextStart);
+    const total = actualQty(view, gift);
+    const price = moneyNum(gift.price);
+    let cash = 0;
+    for (let k = (slot.used | 0) + 1; k <= total; k++) {
+      const st = cardStatus(view, slot, k, today);
+      if (st === 'expired' || st === 'used') continue;
+      const start = effectiveOf(view, slot, k);
+      const exp = expireOf(view, slot, k);
+      if (start && exp && start <= nextEnd && exp >= nextStart) cash += price;
+    }
+    return roundMoney(cash);
+  }
   function orderProfit(cost, cash, copies) {
     const n = Math.max(1, copies | 0 || 1);
     return roundMoney((moneyNum(cash) - moneyNum(cost)) * n);
@@ -782,11 +799,13 @@
     let remain = 0;
     let monthOpen = 0;
     let monthUsed = 0;
+    let monthNext = 0;
     const ids = all ? accountIdsOf(p) : scopeAccountIds(p);
     const addSlot = function (view, g, slot) {
       remain += remainCash(view, slot, today);
       monthOpen += monthOpenInfo(view, g, slot, today).cash;
       monthUsed += monthUsedCash(g, slot, today);
+      monthNext += nextMonthCash(view, g, slot, today);
     };
     (p.series || []).forEach(function (g) {
       if (!ids.length) addSlot(p, g, g);
@@ -796,11 +815,12 @@
     const n = copyCount || 1;
     return {
       cost: cost, cash: cash, spent: roundMoney(cost * n), remain: roundMoney(remain),
-      profit: orderProfit(cost, cash, n), monthOpen: roundMoney(monthOpen), monthUsed: roundMoney(monthUsed)
+      profit: orderProfit(cost, cash, n), monthOpen: roundMoney(monthOpen), monthUsed: roundMoney(monthUsed),
+      monthNext: roundMoney(monthNext)
     };
   }
   function moneyOfAll() {
-    const t = { cost: 0, profit: 0, remain: 0, monthOpen: 0, monthUsed: 0 };
+    const t = { cost: 0, profit: 0, remain: 0, monthOpen: 0, monthUsed: 0, monthNext: 0 };
     state.projects.forEach(function (p) {
       const m = projectMoney(p, null, true);
       t.cost += m.spent;
@@ -808,10 +828,11 @@
       t.remain += m.remain;
       t.monthOpen += m.monthOpen;
       t.monthUsed += m.monthUsed;
+      t.monthNext += m.monthNext;
     });
     return {
       cost: roundMoney(t.cost), profit: roundMoney(t.profit), remain: roundMoney(t.remain),
-      monthOpen: roundMoney(t.monthOpen), monthUsed: roundMoney(t.monthUsed)
+      monthOpen: roundMoney(t.monthOpen), monthUsed: roundMoney(t.monthUsed), monthNext: roundMoney(t.monthNext)
     };
   }
   function monthCashableCount() {
@@ -860,6 +881,7 @@
       '<div><b>' + yuan(t.remain) + '</b><span>剩余变现金额</span></div>';
     if (t.monthOpen) cells += '<div><b>' + yuan(t.monthOpen) + '</b><span>本月可变现金额</span></div>';
     if (t.monthUsed) cells += '<div><b>' + yuan(t.monthUsed) + '</b><span>本月已变现金额</span></div>';
+    if (t.monthNext) cells += '<div><b>' + yuan(t.monthNext) + '</b><span>下月可变现金额</span></div>';
     return '<section class="card money-card"><div class="money-head"><div class="money-label">全部账号合计</div><div class="money-actions">' + useBtn +
       '<button type="button" class="btn primary" data-act="add">添加保单</button></div></div><div class="money">' + cells + '</div></section>';
   }
@@ -2999,11 +3021,14 @@
     eq(projectMoney(monthP, '2026-11-30', true).monthOpen, 10, 'm-open');
     eq(projectMoney(monthP, '2026-11-30', true).monthUsed, 0, 'm-used0');
     eq(projectMoney(monthP, '2026-11-30', true).remain, 30, 'm-remain');
+    eq(projectMoney(monthP, '2026-11-30', true).monthNext, 10, 'm-next');
     eq(monthOpenInfo(monthView, monthG, monthG.holders.a, '2026-11-30').n, 1, 'm-n');
     eq(settleMonth(monthView, monthG, monthG.holders.a, '2026-11-30'), 1, 'm-settle');
     mirrorPrimary(monthP, monthG);
     eq(projectMoney(monthP, '2026-11-30', true).monthOpen, 0, 'm-open2');
     eq(projectMoney(monthP, '2026-11-30', true).monthUsed, 10, 'm-used');
+    eq(projectMoney(monthP, '2026-11-30', true).monthNext, 10, 'm-next2');
+    eq(projectMoney(monthP, '2026-11-30', true).remain, 20, 'm-remain2');
     eq(monthG.holders.a.anchor, '2026-12-15', 'm-anchor');
     const pairP = { validMonths: 1, copies: 1, cost: 0, cash: 0, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [] };
     const pairG = blankGift('券', 4, 0, '2026-11-15', 2, 8);
@@ -3011,6 +3036,7 @@
     trimGift(pairP, pairG);
     eq(monthOpenInfo(viewOf(pairP, 'a'), pairG, pairG.holders.a, '2026-11-30').n, 2, 'pair-n');
     eq(projectMoney(pairP, '2026-11-30', true).monthOpen, 16, 'pair-open');
+    eq(projectMoney(pairP, '2026-11-30', true).monthNext, 16, 'pair-next');
     eq(settleMonth(viewOf(pairP, 'a'), pairG, pairG.holders.a, '2026-11-30'), 2, 'pair-settle');
     eq(pairG.holders.a.anchor, '2026-12-15', 'pair-anchor');
     const lateP = { validMonths: 1, copies: 1, cost: 0, cash: 0, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [] };
@@ -3018,6 +3044,7 @@
     lateP.series = [lateG];
     trimGift(lateP, lateG);
     eq(monthOpenInfo(viewOf(lateP, 'a'), lateG, lateG.holders.a, '2026-11-30').n, 1, 'late-n');
+    eq(projectMoney(lateP, '2026-11-30', true).monthNext, 10, 'late-next');
     eq(settleMonth(viewOf(lateP, 'a'), lateG, lateG.holders.a, '2026-11-30'), 1, 'late-settle');
     mirrorPrimary(lateP, lateG);
     eq(cardStatus(viewOf(lateP, 'a'), lateG.holders.a, 1, '2026-11-30'), 'expired', 'late-skip');
@@ -3031,13 +3058,19 @@
     trimGift(freeP, freeG);
     eq(monthOpenInfo(viewOf(freeP, 'a'), freeG, freeG.holders.a, '2026-11-30').n, 1, 'free-n');
     eq(projectMoney(freeP, '2026-11-30', true).monthOpen, 0, 'free-open');
+    eq(projectMoney(freeP, '2026-11-30', true).monthNext, 0, 'free-next');
     const futureG = blankGift('券', 2, 0, '2026-12-05', 1, 10);
     eq(monthOpenInfo({ validMonths: 1, copies: 1 }, futureG, futureG, '2026-11-30').n, 0, 'future-n');
+    eq(nextMonthCash({ validMonths: 1, copies: 1 }, futureG, futureG, '2026-11-30'), 10, 'future-next');
+    const yearG = blankGift('券', 2, 0, '2026-12-15', 1, 7);
+    eq(monthOpenInfo({ validMonths: 1, copies: 1 }, yearG, yearG, '2026-12-31').n, 1, 'year-open');
+    eq(nextMonthCash({ validMonths: 1, copies: 1 }, yearG, yearG, '2026-12-31'), 7, 'year-next');
     const share = { validMonths: 1, copies: 1, cost: 0, cash: 0, accountIds: ['a', 'b'], accountId: 'a', accountCopies: { a: 1, b: 2 }, series: [] };
     const shareG = blankGift('券', 2, 0, '2026-11-15', 1, 5);
     share.series = [shareG];
     trimGift(share, shareG);
     eq(projectMoney(share, '2026-11-30', true).monthOpen, 15, 'share-open');
+    eq(projectMoney(share, '2026-11-30', true).monthNext, 15, 'share-next');
     eq(settleMonth(viewOf(share, 'b'), shareG, shareG.holders.b, '2026-11-30'), 2, 'share-b');
     eq(shareG.holders.a.used, 0, 'share-a');
     return errs;

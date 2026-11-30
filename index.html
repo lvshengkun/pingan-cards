@@ -199,8 +199,9 @@
   .gift-edit-head { color: var(--sub); font-size: 12px; margin-bottom: 0; }
   .card.only-d { overflow-x: auto; }
   .money-card { margin-top: 12px; padding: 12px 14px; }
-  .money-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .money-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
   .money-head .btn { flex: none; }
+  .money-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .money-label { font-size: 13px; font-weight: 700; color: var(--sub); }
   .money, .price-line { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .money { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -559,7 +560,11 @@
   function isManualExpire(g, k) { return !!(g.expireOv && g.expireOv[String(k)]); }
   function cardStatus(project, gift, k, today) {
     today = today || todayStr();
-    if (k <= (gift.used | 0)) return 'used';
+    if (k <= (gift.used | 0)) {
+      const hit = (gift.log || []).find(function (x) { return Number(x.k) === k; });
+      if (hit && hit.skip) return 'expired';
+      return 'used';
+    }
     const start = effectiveOf(project, gift, k);
     const exp = expireOf(project, gift, k);
     if (!start || start > today) return 'wait';
@@ -584,6 +589,50 @@
     if (!next || next < today) next = today;
     gift.anchor = next;
     return next;
+  }
+  function skipExpired(slot, view, gift, today) {
+    const qty = actualQty(view, gift);
+    const step = actualStep(view, gift);
+    if ((slot.used | 0) >= qty) return;
+    const k = slot.used + 1;
+    const issue = issueOf(slot, k, view) || slot.anchor || today;
+    const exp = expireOf(view, slot, k);
+    slot.log = slot.log || [];
+    slot.log.push({ k: k, date: exp || today, issue: issue, skip: true });
+    slot.used += 1;
+    if (slot.used % step !== 0) return;
+    const next = addMonths(slot.anchor || issue, 1);
+    if (next) slot.anchor = next;
+  }
+  function laterCashable(view, slot, gift, today) {
+    const total = actualQty(view, gift);
+    for (let k = (slot.used | 0) + 2; k <= total; k++) {
+      const st = cardStatus(view, slot, k, today);
+      if (st === 'usable' || st === 'soon' || st === 'today') return true;
+      if (st !== 'expired') return false;
+    }
+    return false;
+  }
+  function settleMonth(view, gift, slot, today) {
+    today = today || todayStr();
+    let n = 0;
+    let guard = 0;
+    while (guard++ < 600) {
+      const total = actualQty(view, gift);
+      if ((slot.used | 0) >= total) break;
+      const st = cardStatus(view, slot, slot.used + 1, today);
+      if (st === 'usable' || st === 'soon' || st === 'today') {
+        useCurrent(slot, today, view);
+        n += 1;
+        continue;
+      }
+      if (st === 'expired' && laterCashable(view, slot, gift, today)) {
+        skipExpired(slot, view, gift, today);
+        continue;
+      }
+      break;
+    }
+    return n;
   }
   function undoLast(gift) {
     if ((gift.used | 0) <= 0) return '';
@@ -693,6 +742,30 @@
   function remainCash(p, g, today) {
     return roundMoney(remainCount(p, g, today) * moneyNum(g.price));
   }
+  function monthOpenInfo(view, gift, slot, today) {
+    today = today || todayStr();
+    const total = actualQty(view, gift);
+    const price = moneyNum(gift.price);
+    let n = 0;
+    let cash = 0;
+    for (let k = (slot.used | 0) + 1; k <= total; k++) {
+      const st = cardStatus(view, slot, k, today);
+      if (st === 'usable' || st === 'soon' || st === 'today') { n += 1; cash += price; }
+      else if (st === 'expired') continue;
+      else break;
+    }
+    return { n: n, cash: roundMoney(cash) };
+  }
+  function monthUsedCash(gift, slot, today) {
+    const month = (today || todayStr()).slice(0, 7);
+    const price = moneyNum(gift.price);
+    let cash = 0;
+    (slot.log || []).forEach(function (x) {
+      if (!x || x.skip) return;
+      if (String(x.date || '').slice(0, 7) === month) cash += price;
+    });
+    return roundMoney(cash);
+  }
   function orderProfit(cost, cash, copies) {
     const n = Math.max(1, copies | 0 || 1);
     return roundMoney((moneyNum(cash) - moneyNum(cost)) * n);
@@ -707,24 +780,70 @@
     const cost = moneyNum(p.cost);
     const cash = moneyNum(p.cash);
     let remain = 0;
+    let monthOpen = 0;
+    let monthUsed = 0;
     const ids = all ? accountIdsOf(p) : scopeAccountIds(p);
+    const addSlot = function (view, g, slot) {
+      remain += remainCash(view, slot, today);
+      monthOpen += monthOpenInfo(view, g, slot, today).cash;
+      monthUsed += monthUsedCash(g, slot, today);
+    };
     (p.series || []).forEach(function (g) {
-      if (!ids.length) remain += remainCash(p, g, today);
-      else ids.forEach(function (id) { remain += remainCash(viewOf(p, id), slotOf(g, id), today); });
+      if (!ids.length) addSlot(p, g, g);
+      else ids.forEach(function (id) { addSlot(viewOf(p, id), g, slotOf(g, id)); });
     });
     const copyCount = ids.length ? ids.reduce(function (n, id) { return n + copiesOf(p, id); }, 0) : copiesOf(p);
     const n = copyCount || 1;
-    return { cost: cost, cash: cash, spent: roundMoney(cost * n), remain: roundMoney(remain), profit: orderProfit(cost, cash, n) };
+    return {
+      cost: cost, cash: cash, spent: roundMoney(cost * n), remain: roundMoney(remain),
+      profit: orderProfit(cost, cash, n), monthOpen: roundMoney(monthOpen), monthUsed: roundMoney(monthUsed)
+    };
   }
   function moneyOfAll() {
-    const t = { cost: 0, profit: 0, remain: 0 };
+    const t = { cost: 0, profit: 0, remain: 0, monthOpen: 0, monthUsed: 0 };
     state.projects.forEach(function (p) {
       const m = projectMoney(p, null, true);
       t.cost += m.spent;
       t.profit += m.profit;
       t.remain += m.remain;
+      t.monthOpen += m.monthOpen;
+      t.monthUsed += m.monthUsed;
     });
-    return { cost: roundMoney(t.cost), profit: roundMoney(t.profit), remain: roundMoney(t.remain) };
+    return {
+      cost: roundMoney(t.cost), profit: roundMoney(t.profit), remain: roundMoney(t.remain),
+      monthOpen: roundMoney(t.monthOpen), monthUsed: roundMoney(t.monthUsed)
+    };
+  }
+  function monthCashableCount() {
+    let n = 0;
+    state.projects.forEach(function (p) {
+      const ids = accountIdsOf(p);
+      const runs = ids.length ? ids : [''];
+      runs.forEach(function (id) {
+        const view = id ? viewOf(p, id) : p;
+        (p.series || []).forEach(function (g) {
+          n += monthOpenInfo(view, g, id ? slotOf(g, id) : g).n;
+        });
+      });
+    });
+    return n;
+  }
+  function useMonthCards() {
+    const today = todayStr();
+    let n = 0;
+    state.projects.forEach(function (p) {
+      const ids = accountIdsOf(p);
+      const runs = ids.length ? ids : [''];
+      runs.forEach(function (id) {
+        const view = id ? viewOf(p, id) : p;
+        (p.series || []).forEach(function (g) {
+          const slot = id ? ensureHolder(g, id, accountIdsOf(p)[0] === id) : g;
+          n += settleMonth(view, g, slot, today);
+          if (id) mirrorPrimary(p, g);
+        });
+      });
+    });
+    return n;
   }
   function priceLine(m) {
     return '<div class="price-line">' +
@@ -735,10 +854,14 @@
   }
   function moneyBar() {
     const t = moneyOfAll();
-    return '<section class="card money-card"><div class="money-head"><div class="money-label">全部账号合计</div><button type="button" class="btn primary" data-act="add">添加保单</button></div><div class="money">' +
-      '<div><b>' + yuan(t.cost) + '</b><span>总支出</span></div>' +
+    const useBtn = monthCashableCount() ? '<button type="button" class="btn ghost" data-act="use-month">使用本月卡券</button>' : '';
+    let cells = '<div><b>' + yuan(t.cost) + '</b><span>总支出</span></div>' +
       '<div class="' + (t.profit < 0 ? 'down' : '') + '"><b>' + yuan(t.profit) + '</b><span>总利润</span></div>' +
-      '<div><b>' + yuan(t.remain) + '</b><span>剩余变现金额</span></div></div></section>';
+      '<div><b>' + yuan(t.remain) + '</b><span>剩余变现金额</span></div>';
+    if (t.monthOpen) cells += '<div><b>' + yuan(t.monthOpen) + '</b><span>本月可变现金额</span></div>';
+    if (t.monthUsed) cells += '<div><b>' + yuan(t.monthUsed) + '</b><span>本月已变现金额</span></div>';
+    return '<section class="card money-card"><div class="money-head"><div class="money-label">全部账号合计</div><div class="money-actions">' + useBtn +
+      '<button type="button" class="btn primary" data-act="add">添加保单</button></div></div><div class="money">' + cells + '</div></section>';
   }
   function pill(st) {
     const item = STATUS[st] || [st, 'wait'];
@@ -962,7 +1085,7 @@
       const st = cardStatus(view, slot, k);
       const issue = effectiveOf(view, slot, k) || '—';
       const exp = expireOf(view, slot, k) || '—';
-      const log = (slot.log || []).find(function (x) { return Number(x.k) === k; });
+      const log = (slot.log || []).find(function (x) { return Number(x.k) === k && !x.skip; });
       const manual = (isManualIssue(slot, k) ? '手动发放 ' : '') + (isManualExpire(slot, k) ? '手动到期' : '');
       const ops = '<div class="ops"><button type="button" class="btn small ghost" data-act="edit-issue" data-id="' + esc(p.id) + '" data-gi="' + gi + '" data-k="' + k + '"' + accAttr + '>改发放</button>' +
         '<button type="button" class="btn small ghost" data-act="edit-expire" data-id="' + esc(p.id) + '" data-gi="' + gi + '" data-k="' + k + '"' + accAttr + '>改到期</button>' +
@@ -1456,7 +1579,7 @@
           const slot = id ? slotOf(g, id) : g;
           for (let k = 1; k <= actualQty(view, g); k++) {
             const st = cardStatus(view, slot, k);
-            const log = (slot.log || []).find(function (x) { return Number(x.k) === k; });
+            const log = (slot.log || []).find(function (x) { return Number(x.k) === k && !x.skip; });
             const left = (st === 'used' || st === 'wait') ? '' : (daysLeft(expireOf(view, slot, k)) == null ? '' : daysLeft(expireOf(view, slot, k)));
             rows.push([
               (id && accountNameFrom(accounts, id)) || accountNameFrom(accounts, p.accountId), p.name, g.name, k, labels[st] || st,
@@ -2049,6 +2172,17 @@
       persist();
       toast('已删除');
       go('#/');
+      return;
+    }
+    if (act === 'use-month') {
+      const n = monthCashableCount();
+      if (!n) return;
+      const ok = await openModal({ title: '使用本月卡券？', text: '将使用全部账号里本月可用的 ' + n + ' 张卡券。', okText: '使用' });
+      if (!ok) return;
+      const done = useMonthCards();
+      if (!done) return;
+      mutate();
+      toast('已使用本月 ' + done + ' 张卡券');
       return;
     }
     if (act === 'use') {
@@ -2857,6 +2991,55 @@
     eq(back.records[0].gifts[0].perMonth, 2, 'pm-imp');
     eq(back.records[0].gifts[0].price, 15, 'price');
     eq(back.records[0].gifts[1].price, 9, 'price2');
+    const monthP = { validMonths: 1, copies: 1, cost: 30, cash: 80, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [] };
+    const monthG = blankGift('券', 3, 0, '2026-11-15', 1, 10);
+    monthP.series = [monthG];
+    trimGift(monthP, monthG);
+    const monthView = viewOf(monthP, 'a');
+    eq(projectMoney(monthP, '2026-11-30', true).monthOpen, 10, 'm-open');
+    eq(projectMoney(monthP, '2026-11-30', true).monthUsed, 0, 'm-used0');
+    eq(projectMoney(monthP, '2026-11-30', true).remain, 30, 'm-remain');
+    eq(monthOpenInfo(monthView, monthG, monthG.holders.a, '2026-11-30').n, 1, 'm-n');
+    eq(settleMonth(monthView, monthG, monthG.holders.a, '2026-11-30'), 1, 'm-settle');
+    mirrorPrimary(monthP, monthG);
+    eq(projectMoney(monthP, '2026-11-30', true).monthOpen, 0, 'm-open2');
+    eq(projectMoney(monthP, '2026-11-30', true).monthUsed, 10, 'm-used');
+    eq(monthG.holders.a.anchor, '2026-12-15', 'm-anchor');
+    const pairP = { validMonths: 1, copies: 1, cost: 0, cash: 0, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [] };
+    const pairG = blankGift('券', 4, 0, '2026-11-15', 2, 8);
+    pairP.series = [pairG];
+    trimGift(pairP, pairG);
+    eq(monthOpenInfo(viewOf(pairP, 'a'), pairG, pairG.holders.a, '2026-11-30').n, 2, 'pair-n');
+    eq(projectMoney(pairP, '2026-11-30', true).monthOpen, 16, 'pair-open');
+    eq(settleMonth(viewOf(pairP, 'a'), pairG, pairG.holders.a, '2026-11-30'), 2, 'pair-settle');
+    eq(pairG.holders.a.anchor, '2026-12-15', 'pair-anchor');
+    const lateP = { validMonths: 1, copies: 1, cost: 0, cash: 0, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [] };
+    const lateG = blankGift('券', 3, 0, '2026-10-15', 1, 10);
+    lateP.series = [lateG];
+    trimGift(lateP, lateG);
+    eq(monthOpenInfo(viewOf(lateP, 'a'), lateG, lateG.holders.a, '2026-11-30').n, 1, 'late-n');
+    eq(settleMonth(viewOf(lateP, 'a'), lateG, lateG.holders.a, '2026-11-30'), 1, 'late-settle');
+    mirrorPrimary(lateP, lateG);
+    eq(cardStatus(viewOf(lateP, 'a'), lateG.holders.a, 1, '2026-11-30'), 'expired', 'late-skip');
+    eq(cardStatus(viewOf(lateP, 'a'), lateG.holders.a, 2, '2026-11-30'), 'used', 'late-used');
+    eq(projectMoney(lateP, '2026-11-30', true).monthUsed, 10, 'late-cash');
+    eq(projectMoney(lateP, '2026-11-30', true).monthOpen, 0, 'late-open');
+    eq(lateG.holders.a.anchor, '2026-12-15', 'late-anchor');
+    const freeP = { validMonths: 1, copies: 1, cost: 0, cash: 0, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [] };
+    const freeG = blankGift('券', 2, 0, '2026-11-15', 1, 0);
+    freeP.series = [freeG];
+    trimGift(freeP, freeG);
+    eq(monthOpenInfo(viewOf(freeP, 'a'), freeG, freeG.holders.a, '2026-11-30').n, 1, 'free-n');
+    eq(projectMoney(freeP, '2026-11-30', true).monthOpen, 0, 'free-open');
+    const futureG = blankGift('券', 2, 0, '2026-12-05', 1, 10);
+    eq(monthOpenInfo({ validMonths: 1, copies: 1 }, futureG, futureG, '2026-11-30').n, 0, 'future-n');
+    const share = { validMonths: 1, copies: 1, cost: 0, cash: 0, accountIds: ['a', 'b'], accountId: 'a', accountCopies: { a: 1, b: 2 }, series: [] };
+    const shareG = blankGift('券', 2, 0, '2026-11-15', 1, 5);
+    share.series = [shareG];
+    trimGift(share, shareG);
+    eq(projectMoney(share, '2026-11-30', true).monthOpen, 15, 'share-open');
+    eq(settleMonth(viewOf(share, 'b'), shareG, shareG.holders.b, '2026-11-30'), 2, 'share-b');
+    eq(shareG.holders.a.used, 0, 'share-a');
     return errs;
   }
 

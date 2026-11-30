@@ -354,6 +354,16 @@
     d.setDate(d.getDate() + n);
     return fmtDate(d);
   }
+  function monthStart(s) {
+    const d = parseDate(s);
+    if (!d) return '';
+    return fmtDate(new Date(d.getFullYear(), d.getMonth(), 1));
+  }
+  function monthEnd(s) {
+    const d = parseDate(s);
+    if (!d) return '';
+    return fmtDate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+  }
   function daysBetween(from, to) {
     const a = parseDate(from), b = parseDate(to);
     if (!a || !b) return null;
@@ -530,20 +540,29 @@
     if (gift.issueOv && gift.issueOv[String(k)]) return gift.issueOv[String(k)];
     return autoIssue(gift, k, project);
   }
-  function expireOf(project, gift, k) {
-    if (gift.expireOv && gift.expireOv[String(k)]) return gift.expireOv[String(k)];
+  function effectiveOf(project, gift, k) {
     const issue = issueOf(gift, k, project);
     if (!issue) return '';
-    return addDays(addMonths(issue, 1), -1);
+    if (isManualIssue(gift, k)) return issue;
+    return monthStart(issue);
+  }
+  function autoExpire(project, gift, k) {
+    const issue = issueOf(gift, k, project);
+    if (!issue) return '';
+    return monthEnd(issue);
+  }
+  function expireOf(project, gift, k) {
+    if (gift.expireOv && gift.expireOv[String(k)]) return gift.expireOv[String(k)];
+    return autoExpire(project, gift, k);
   }
   function isManualIssue(g, k) { return !!(g.issueOv && g.issueOv[String(k)]); }
   function isManualExpire(g, k) { return !!(g.expireOv && g.expireOv[String(k)]); }
   function cardStatus(project, gift, k, today) {
     today = today || todayStr();
     if (k <= (gift.used | 0)) return 'used';
-    const issue = issueOf(gift, k, project);
+    const start = effectiveOf(project, gift, k);
     const exp = expireOf(project, gift, k);
-    if (!issue || issue > today) return 'wait';
+    if (!start || start > today) return 'wait';
     if (!exp || exp < today) return exp ? 'expired' : 'wait';
     if (exp === today) return 'today';
     const left = daysBetween(today, exp);
@@ -921,10 +940,10 @@
       '<span class="muted">账号 ' + esc(accountCopiesLabel(p) || accountLabel(p)) + '</span></div></div>' +
       '<div class="ops"><button type="button" class="btn ghost" data-act="edit" data-id="' + esc(p.id) + '">编辑</button><button type="button" class="btn danger" data-act="del-project" data-id="' + esc(p.id) + '">删除</button></div></div>' +
       priceLine(projectMoney(p, null, true)) +
-      '<div class="grid-2"><label class="field">首次发放<input type="date" data-act="first" data-id="' + esc(p.id) + '" value="' + esc(p.firstIssue || '') + '"></label>' +
+      '<div class="grid-2"><label class="field">投保日期<input type="date" data-act="first" data-id="' + esc(p.id) + '" value="' + esc(p.firstIssue || '') + '"></label>' +
       '<label class="field">有效期(月)<input type="number" min="1" data-act="valid" data-id="' + esc(p.id) + '" value="' + esc(p.validMonths) + '"></label></div>' +
       (p.note ? '<p class="muted">备注：' + esc(p.note) + '</p>' : '') +
-      '<p class="help">每张卡券从自己的发放日起有效一个月，今天晚于到期日就自动变为已过期。剩余可变现只计算还没过期、也还没使用的卡券。礼包里的每月张数按一份填写。每个账号的购买份数分开计算，使用一张只减少这个账号的张数。同一个月的实际张数用完后才顺延到下月。</p></div>' +
+      '<p class="help">每张卡券在自己那个月的月初生效、月末失效，今天晚于月末就自动变为已过期。剩余可变现只计算还没过期、也还没使用的卡券。礼包里的每月张数按一份填写。每个账号的购买份数分开计算，使用一张只减少这个账号的张数。同一个月的实际张数用完后才顺延到下月。</p></div>' +
       '<div class="card section">' + (gifts || '<div class="empty">还没有礼包</div>') + '</div></div>';
   }
   function giftBlock(p, g, gi, accountId) {
@@ -935,13 +954,13 @@
     const copies = copiesOf(view);
     const usedUp = slot.used >= total;
     const cur = Math.min(total, slot.used + 1);
-    const now = usedUp ? '这一种已全部用完' : ('现在：第 ' + cur + ' 张·发放 ' + (issueOf(slot, cur, view) || '—') + '·到期 ' + (expireOf(view, slot, cur) || '—'));
+    const now = usedUp ? '这一种已全部用完' : ('现在：第 ' + cur + ' 张·发放 ' + (effectiveOf(view, slot, cur) || '—') + '·到期 ' + (expireOf(view, slot, cur) || '—'));
     let desk = '<table class="only-d"><thead><tr><th>序号</th><th>状态</th><th>发放日</th><th>到期日</th><th>剩余</th><th>使用日</th><th></th></tr></thead><tbody>';
     let mob = '<div class="blocks">';
     const accAttr = accountId ? ' data-acc="' + esc(accountId) + '"' : '';
     for (let k = 1; k <= total; k++) {
       const st = cardStatus(view, slot, k);
-      const issue = issueOf(slot, k, view) || '—';
+      const issue = effectiveOf(view, slot, k) || '—';
       const exp = expireOf(view, slot, k) || '—';
       const log = (slot.log || []).find(function (x) { return Number(x.k) === k; });
       const manual = (isManualIssue(slot, k) ? '手动发放 ' : '') + (isManualExpire(slot, k) ? '手动到期' : '');
@@ -988,7 +1007,7 @@
       '<div class="inline" style="display:flex;gap:8px"><input id="f-new-acc" placeholder="新账号名称，如 家庭主账号"><button type="button" class="btn ghost" data-act="create-acc">新增账号</button></div>' +
       '<label class="field">套餐名称<input id="f-name" placeholder="输入新的套餐名称，例如自己的礼包名" value="' + esc(d.name) + '"></label>' +
       (d.tip ? '<p class="help">' + esc(d.tip) + '</p>' : '') +
-      '<div class="grid-2"><label class="field">首次发放<input id="f-first" type="date" value="' + esc(d.firstIssue) + '"></label>' +
+      '<div class="grid-2"><label class="field">投保日期<input id="f-first" type="date" value="' + esc(d.firstIssue) + '"></label>' +
       '<label class="field">有效期(月)<input id="f-valid" type="number" min="1" value="' + esc(d.validMonths) + '"></label></div>' +
       '<p class="help" id="f-copy-hint">' + esc(copyHint) + '</p>' +
       '<div class="grid-2"><label class="field">每单成本价<input id="f-cost" type="number" min="0" step="0.01" value="' + esc(d.cost || 0) + '"></label>' +
@@ -998,7 +1017,7 @@
       '<div><div style="display:flex;justify-content:space-between;align-items:center"><b>礼包</b><button type="button" class="btn small ghost" data-act="add-gift">＋ 添加一种</button></div>' +
       '<p class="muted">礼包名称可以自己写。每月张数是同一个月能用几张，总张数是这一礼包一共多少张。</p>' +
       '<div class="gift-edit gift-edit-head"><span>礼包</span><span>一份总张数</span><span>一份每月</span><span>单张售价</span><span></span></div><div id="giftBox">' + gifts + '</div></div>' +
-      '<p class="help">每月张数和总张数都按一份填写。每个账号旁边的份数单独生效：我买 2 份、越越买 1 份时，两边的卡券和使用记录互不影响。每单成本价和每单可变现价按一份填写，总利润按各账号份数相加。每张卡券从自己的发放日起有效一个月，过了到期日就不再计入剩余变现。</p>' +
+      '<p class="help">每月张数和总张数都按一份填写。每个账号旁边的份数单独生效：我买 2 份、越越买 1 份时，两边的卡券和使用记录互不影响。每单成本价和每单可变现价按一份填写，总利润按各账号份数相加。每张卡券在投保当月起，按自然月月初生效、月末失效，过了月末就不再计入剩余变现。</p>' +
       '<div class="ops"><button type="button" class="btn primary" data-act="save">保存</button><button type="button" class="btn ghost" data-act="cancel-edit">取消</button></div></div></div>';
   }
   function pageAccounts() {
@@ -1173,14 +1192,14 @@
       return { gid: '', name: g.name, qty: g.qty, perMonth: monthStep(g), price: moneyNum(g.price) };
     });
     if (!editDraft.gifts.length) editDraft.gifts = [emptyGift()];
-    editDraft.tip = '已按「' + p.name + '」填入。所属账号和首次发放日保持你现在选的，使用记录不会带过来。';
+    editDraft.tip = '已按「' + p.name + '」填入。所属账号和投保日期保持你现在选的，使用记录不会带过来。';
     render();
   }
   function saveDraft() {
     const d = readDraft();
     if (!d.accountIds.length) return toast('请至少选择一个所属账号');
     if (!d.name.trim()) return toast('请先输入套餐名称');
-    if (!normalizeDate(d.firstIssue)) return toast('请选择首次发放日期');
+    if (!normalizeDate(d.firstIssue)) return toast('请选择投保日期');
     const gifts = d.gifts.filter(function (g) { return g.name.trim(); });
     if (!gifts.length) return toast('请至少添加一种礼包');
     if (gifts.some(function (g) { return g.qty === '' || g.perMonth === '' || g.price === ''; })) return toast('请填写每种礼包的总张数、每月张数和单张售价');
@@ -1441,7 +1460,7 @@
             const left = (st === 'used' || st === 'wait') ? '' : (daysLeft(expireOf(view, slot, k)) == null ? '' : daysLeft(expireOf(view, slot, k)));
             rows.push([
               (id && accountNameFrom(accounts, id)) || accountNameFrom(accounts, p.accountId), p.name, g.name, k, labels[st] || st,
-              issueOf(slot, k, view), isManualIssue(slot, k) ? '手动' : '自动',
+              effectiveOf(view, slot, k), isManualIssue(slot, k) ? '手动' : '自动',
               expireOf(view, slot, k), isManualExpire(slot, k) ? '手动' : '自动',
               left, log ? log.date : '', p.note || ''
             ]);
@@ -1568,11 +1587,7 @@
       const key = String(rec.k);
       if (rec.issueMode === '自动') delete slot.issueOv[key];
       else if (rec.issue && (rec.issueMode === '手动' || rec.issue !== autoIssue(slot, rec.k, view))) slot.issueOv[key] = rec.issue;
-      const autoExp = (function () {
-        const issue = issueOf(slot, rec.k, view);
-        if (!issue) return '';
-        return addDays(addMonths(issue, Math.max(1, p.validMonths | 0)), -1);
-      })();
+      const autoExp = autoExpire(view, slot, rec.k);
       if (rec.expireMode === '自动') delete slot.expireOv[key];
       else if (rec.expire && (rec.expireMode === '手动' || rec.expire !== autoExp)) slot.expireOv[key] = rec.expire;
       mirrorPrimary(p, g);
@@ -2074,7 +2089,7 @@
       const acted = actedSlot(hit, el);
       const k = Number(el.dataset.k);
       const field = act === 'edit-issue' ? 'issue' : 'expire';
-      const current = field === 'issue' ? issueOf(acted.slot, k, acted.view) : expireOf(acted.view, acted.slot, k);
+      const current = field === 'issue' ? effectiveOf(acted.view, acted.slot, k) : expireOf(acted.view, acted.slot, k);
       const manual = field === 'issue' ? isManualIssue(acted.slot, k) : isManualExpire(acted.slot, k);
       const ans = await openModal({
         title: '第 ' + k + ' 张' + (field === 'issue' ? '发放日' : '到期日'),
@@ -2363,7 +2378,7 @@
       if (!p) return;
       p.validMonths = n;
       mutate();
-      toast('已记下 ' + n + ' 个月。每张卡券仍从自己的发放日起一个月到期');
+      toast('已记下 ' + n + ' 个月。每张卡券仍在所在月份的月初生效、月末失效');
       return;
     }
     if (el.dataset.act === 'first') {
@@ -2727,8 +2742,12 @@
     const g = blankGift('券', 4, 0, '2026-01-15');
     eq(issueOf(g, 1), '2026-01-15', 'i1');
     eq(issueOf(g, 3), '2026-03-15', 'i3');
-    eq(expireOf({ validMonths: 1 }, g, 1), '2026-02-14', 'e1');
-    eq(expireOf({ validMonths: 12 }, g, 1), '2026-02-14', 'e1-month');
+    eq(monthStart('2026-01-15'), '2026-01-01', 'ms');
+    eq(monthEnd('2026-01-15'), '2026-01-31', 'me');
+    eq(monthEnd('2024-02-10'), '2024-02-29', 'me-leap');
+    eq(expireOf({ validMonths: 1 }, g, 1), '2026-01-31', 'e1');
+    eq(expireOf({ validMonths: 12 }, g, 1), '2026-01-31', 'e1-month');
+    eq(effectiveOf({ validMonths: 1 }, g, 1), '2026-01-01', 'eff1');
     eq(cardStatus({ validMonths: 12 }, blankGift('券', 2, 0, '2026-10-11', 1, 10), 1, '2026-11-27'), 'expired', 'past-month');
     eq(remainCash({ validMonths: 12 }, blankGift('券', 2, 0, '2026-10-11', 1, 10), '2026-11-27'), 10, 'remain-open');
     eq(profitRateLabel(100, 135), '(润:35%)', 'rate');
@@ -2747,7 +2766,8 @@
     delete g.expireOv['1'];
     g.issueOv['2'] = '2026-02-20';
     eq(issueOf(g, 2), '2026-02-20', 'iov');
-    eq(expireOf({ validMonths: 1 }, g, 2), '2026-03-19', 'e2');
+    eq(expireOf({ validMonths: 1 }, g, 2), '2026-02-28', 'e2');
+    eq(effectiveOf({ validMonths: 1 }, g, 2), '2026-02-20', 'eff-manual');
     const g2 = blankGift('券', 12, 0, '2020-01-15');
     useCurrent(g2, '2026-11-26');
     eq(g2.used, 1, 'used');
@@ -2760,10 +2780,11 @@
     const g3 = blankGift('券', 3, 0, '2026-01-15');
     useCurrent(g3, '2026-01-20');
     eq(g3.anchor, '2026-02-15', 'ontime');
-    eq(cardStatus({ validMonths: 1 }, blankGift('券', 2, 0, '2026-10-27'), 1, '2026-11-26'), 'today', 'today');
-    eq(cardStatus({ validMonths: 1 }, blankGift('券', 2, 0, '2026-10-30'), 1, '2026-11-26'), 'soon', 'soon');
+    eq(cardStatus({ validMonths: 1 }, blankGift('券', 2, 0, '2026-11-15'), 1, '2026-11-30'), 'today', 'today');
+    eq(cardStatus({ validMonths: 1 }, blankGift('券', 2, 0, '2026-11-10'), 1, '2026-11-26'), 'soon', 'soon');
     eq(cardStatus({ validMonths: 1 }, blankGift('券', 2, 0, '2026-08-01'), 1, '2026-11-26'), 'expired', 'expired');
-    eq(cardStatus({ validMonths: 1 }, blankGift('券', 2, 0, '2026-11-27'), 1, '2026-11-26'), 'wait', 'wait');
+    eq(cardStatus({ validMonths: 1 }, blankGift('券', 2, 0, '2026-12-05'), 1, '2026-11-26'), 'wait', 'wait');
+    eq(cardStatus({ validMonths: 1 }, blankGift('券', 2, 0, '2026-11-27'), 1, '2026-11-10'), 'usable', 'month-open');
     const gm = blankGift('券', 4, 0, '2026-01-15', 2, 10);
     eq(issueOf(gm, 1), '2026-01-15', 'pm1');
     eq(issueOf(gm, 2), '2026-01-15', 'pm2');

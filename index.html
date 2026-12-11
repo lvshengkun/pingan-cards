@@ -19,14 +19,14 @@
     --green-2: #128a57;
     --ink: #1c2b24;
     --sub: #5d6f67;
-    --line: #e4e7eb;
-    --bg: #f2f3f5;
+    --line: #e4eee8;
+    --bg: #f3f6f4;
     --card: #fff;
     --surface: #fff;
     --input: #fff;
     --red: #d63b32;
     --orange: #a15c00;
-    --shadow: none;
+    --shadow: 0 1px 2px rgba(16,40,28,.05), 0 10px 28px rgba(16,40,28,.05);
     --ghost: #eef6f1;
     --help: #f6fbf8;
     --coupon: #fbfefc;
@@ -49,14 +49,14 @@
     color-scheme: dark;
     --ink: #e8f3ed;
     --sub: #a3b8ae;
-    --line: #2a3530;
-    --bg: #121816;
-    --card: #171e1b;
-    --surface: #1c2521;
-    --input: #101614;
+    --line: #2c4037;
+    --bg: #101816;
+    --card: #1b2823;
+    --surface: #24332d;
+    --input: #121c18;
     --red: #ff9b94;
     --orange: #f2b85c;
-    --shadow: none;
+    --shadow: 0 1px 2px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.35);
     --ghost: #24362e;
     --help: #15241e;
     --coupon: #15211c;
@@ -86,16 +86,14 @@
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
   button:disabled { opacity: .45; cursor: not-allowed; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 12px 16px 40px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 16px 16px 48px; }
   .top {
     background: #000;
     color: #fff;
-    border-radius: 12px;
-    padding: 12px 14px;
-    border: 1px solid #1c1c1c;
-    box-shadow: none;
+    border-radius: 18px;
+    padding: 16px 16px 14px;
+    box-shadow: var(--shadow);
   }
-  html[data-theme="dark"] .top { background: var(--card); border-color: var(--line); }
   .top-row { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
   .brand { display: flex; gap: 10px; align-items: center; min-width: 0; }
   .logo {
@@ -117,29 +115,21 @@
   }
   .nav button { background: rgba(255,255,255,.16); color: #fff; }
   .nav button.on { background: #fff; color: var(--green); }
-  html[data-theme="dark"] .nav button { background: rgba(255,255,255,.08); }
-  html[data-theme="dark"] .nav button.on { background: #fff; color: var(--green); }
-  .btn.primary { background: var(--green); color: #fff; border: 1px solid var(--green); }
+  .btn.primary { background: var(--green); color: #fff; }
   .btn.ghost { background: var(--ghost); color: var(--accent-ink); }
-  .btn.outline { background: transparent; color: var(--ink); border: 1px solid var(--line); }
   .btn.danger { background: var(--expired-bg); color: var(--red); }
   .btn.small { padding: 6px 10px; font-size: 13px; font-weight: 600; }
-  .btn.short { padding: 3px 10px; font-size: 12px; font-weight: 650; line-height: 1.4; }
   .btn.block { width: 100%; }
-  .totals { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-  .tags { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
-  .tags::-webkit-scrollbar { display: none; }
-  .tag {
-    display: inline-flex; align-items: baseline; gap: 4px; flex: none;
-    border: 1px solid var(--line); background: var(--card); color: var(--sub);
-    border-radius: 999px; padding: 2px 8px; line-height: 1.35; white-space: nowrap; font: inherit;
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .stat {
+    text-align: left; background: rgba(255,255,255,.14); color: #fff; border-radius: 14px;
+    padding: 10px 12px; border: 0; font: inherit;
   }
-  .tag b { font-size: 13px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .tag span { font-size: 11px; font-weight: 500; color: var(--sub); }
-  .tag.on { background: var(--chip-on); border-color: var(--chip-line); }
-  .tag.on b { color: var(--accent-ink); }
-  .totals-actions { display: flex; align-items: center; gap: 6px; flex: none; }
-  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 0; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; }
+  .stat span { font-size: 12px; opacity: .9; }
+  .stat em { font-style: normal; display: block; font-size: 11px; opacity: .75; }
+  .stat.on { background: #fff; color: var(--green); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 4px; }
   .chip, .filters button {
     border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px;
     white-space: nowrap; color: var(--sub);
@@ -150,29 +140,15 @@
     flex: 1; min-width: 180px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--input); color: var(--ink);
   }
   .filters { display: none; }
-  .card { background: var(--card); border-radius: 12px; border: 1px solid var(--line); box-shadow: none; }
+  .card { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { font-size: 12px; color: var(--sub); font-weight: 650; }
-  .sheet th, .sheet td { padding: 7px 8px; line-height: 1.35; vertical-align: middle; }
-  .sheet th { font-size: 11px; font-weight: 650; white-space: nowrap; }
-  .sheet td { font-size: 13px; }
-  .sheet .name-btn { font-size: 13px; font-weight: 650; }
-  .sheet .ops-cell { width: 1%; text-align: right; white-space: nowrap; }
-  .sheet .ops { justify-content: flex-end; flex-wrap: nowrap; }
-  .sheet .btn.small { padding: 2px 8px; font-size: 12px; line-height: 1.3; }
-  .sheet .amt { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
   tr:last-child td { border-bottom: 0; }
   .name-btn { background: none; border: 0; padding: 0; font-weight: 700; color: var(--ink); text-align: left; word-break: break-word; }
   .g-id { display: none; }
   td { word-break: break-word; }
   .muted { color: var(--sub); font-size: 13px; }
-  .mark { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; white-space: nowrap; color: var(--wait-ink); }
-  .mark i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
-  .mark.ok { color: var(--ok-ink); }
-  .mark.soon { color: var(--orange); }
-  .mark.today { color: var(--today-ink); }
-  .mark.expired { color: var(--red); }
   .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
   .pill.ok { background: var(--ok-bg); color: var(--ok-ink); }
   .pill.soon { background: var(--soon-bg); color: var(--orange); }
@@ -182,20 +158,30 @@
   .ops { display: flex; gap: 6px; flex-wrap: wrap; }
   .empty { padding: 36px 16px; text-align: center; }
   .empty h2 { margin: 0 0 6px; font-size: 18px; }
-  .m-list { display: none; flex-direction: column; gap: 8px; }
-  #list { margin-top: 8px; }
-  .policy { padding: 10px 12px; }
-  .policy-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .policy-line .name-btn { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
-  .policy-line .exp { color: var(--sub); font-size: 12px; white-space: nowrap; }
-  .policy-line .amt { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .subline { margin: 4px 0 0; color: var(--sub); font-size: 12px; line-height: 1.4; }
-  .policy .ops { margin-top: 6px; justify-content: flex-end; }
+  .m-list { display: flex; flex-direction: column; gap: 10px; }
+  .policy { padding: 16px 18px; }
+  .policy-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .policy .name-btn { font-size: 15px; }
+  .policy .sum, .policy .policy-meta { margin: 6px 0 0; }
+  .policy .price-line { margin-top: 12px; }
+  .policy .ops { margin-top: 12px; justify-content: flex-end; }
   @media (min-width: 861px) {
     .wrap { max-width: 1200px; }
     .chips { flex-wrap: wrap; overflow: visible; }
+    .policy {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(420px, 46%);
+      column-gap: 20px;
+      row-gap: 6px;
+      align-items: center;
+    }
+    .policy-top { grid-column: 1; grid-row: 1; }
+    .policy .sum { grid-column: 1; grid-row: 2; margin: 0; }
+    .policy .policy-meta { grid-column: 1; grid-row: 3; margin: 0; }
+    .policy .price-line { grid-column: 2; grid-row: 1 / span 2; margin: 0; align-self: center; }
+    .policy .ops { grid-column: 2; grid-row: 3; margin: 0; }
   }
-  .section { margin-top: 8px; }
+  .section { margin-top: 14px; }
   .section h2 { font-size: 16px; margin: 0 0 8px; }
   .gift {
     padding: 14px; border-top: 1px solid var(--line);
@@ -212,7 +198,7 @@
   .gift-edit { display: grid; grid-template-columns: minmax(140px, 1.6fr) 84px 84px 108px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
   .gift-edit-head { color: var(--sub); font-size: 12px; margin-bottom: 0; }
   .card.only-d { overflow-x: auto; }
-  .money-card { margin-top: 8px; padding: 12px 14px; }
+  .money-card { margin-top: 12px; padding: 12px 14px; }
   .money-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
   .money-head .btn { flex: none; }
   .money-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -269,7 +255,7 @@
   .mask { position: absolute; inset: 0; background: rgba(12, 28, 22, .45); }
   .dialog {
     position: relative; z-index: 1; width: min(760px, calc(100% - 24px)); max-height: min(88vh, 860px);
-    overflow: auto; margin: 6vh auto; background: var(--card); color: var(--ink); border-radius: 12px; padding: 18px; border: 1px solid var(--line); box-shadow: none;
+    overflow: auto; margin: 6vh auto; background: var(--card); color: var(--ink); border-radius: 18px; padding: 18px; box-shadow: var(--shadow);
   }
   .dialog h3 { margin: 0 0 6px; }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
@@ -281,12 +267,11 @@
   #toast[hidden] { display: none; }
   .banner { background: var(--banner-bg); color: var(--banner-ink); padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; }
   @media (max-width: 860px) {
-    .totals { flex-wrap: wrap; row-gap: 8px; }
-    .tags { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; }
-    .totals-actions { margin-left: auto; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; }
+    .stat { min-width: 0; }
+    .stat b { font-size: 22px; }
     .only-d { display: none !important; }
     .blocks { display: block; }
-    .m-list { display: flex; }
     .policy { display: block; }
     .grid-2, .data-grid, .gift-edit { grid-template-columns: 1fr; }
     .gift-edit-head { display: none; }
@@ -888,42 +873,21 @@
       '<span><em>剩余可变现</em><b>' + yuan(m.remain) + '</b></span>' +
       '<span class="' + (m.profit < 0 ? 'down' : '') + '"><em>总利润</em><b>' + yuan(m.profit) + '</b></span></div>';
   }
-  function amountTag(value, label) {
-    if (!value) return '';
-    return '<span class="tag sum"><b>' + yuan(value) + '</b><span>' + label + '</span></span>';
-  }
-  function totalsRow(st) {
+  function moneyBar() {
     const t = moneyOfAll();
-    const counts = [
-      ['all', st.all, '总数'],
-      ['usable', st.usable, '可用'],
-      ['soon', st.soon, '临期'],
-      ['today', st.today, '今天到期'],
-      ['expired', st.expired, '已过期']
-    ];
-    const tags = counts.map(function (it) {
-      return '<button type="button" class="tag' + (ui.filter === it[0] ? ' on' : '') + '" data-act="filter" data-f="' + it[0] + '"><b>' + it[1] + '</b><span>' + it[2] + '</span></button>';
-    }).join('') + '<span class="tag sum"><b>' + yuan(t.remain) + '</b><span>剩余变现</span></span>' + amountTag(t.monthOpen, '本月可变现') + amountTag(t.monthUsed, '本月已变现') + amountTag(t.monthNext, '下月可变现');
-    const useBtn = monthCashableCount() ? '<button type="button" class="btn outline short" data-act="use-month">使用本月卡券</button>' : '';
-    return '<div class="totals"><div class="tags">' + tags + '</div><div class="totals-actions">' + useBtn +
-      '<button type="button" class="btn primary short" data-act="add">添加保单</button></div></div>';
+    const useBtn = monthCashableCount() ? '<button type="button" class="btn ghost" data-act="use-month">使用本月卡券</button>' : '';
+    let cells = '<div><b>' + yuan(t.cost) + '</b><span>总支出</span></div>' +
+      '<div class="' + (t.profit < 0 ? 'down' : '') + '"><b>' + yuan(t.profit) + '</b><span>总利润</span></div>' +
+      '<div><b>' + yuan(t.remain) + '</b><span>剩余变现金额</span></div>';
+    if (t.monthOpen) cells += '<div><b>' + yuan(t.monthOpen) + '</b><span>本月可变现金额</span></div>';
+    if (t.monthUsed) cells += '<div><b>' + yuan(t.monthUsed) + '</b><span>本月已变现金额</span></div>';
+    if (t.monthNext) cells += '<div><b>' + yuan(t.monthNext) + '</b><span>下月可变现金额</span></div>';
+    return '<section class="card money-card"><div class="money-head"><div class="money-label">全部账号合计</div><div class="money-actions">' + useBtn +
+      '<button type="button" class="btn primary" data-act="add">添加保单</button></div></div><div class="money">' + cells + '</div></section>';
   }
   function pill(st) {
     const item = STATUS[st] || [st, 'wait'];
     return '<span class="pill ' + item[1] + '">' + item[0] + '</span>';
-  }
-  function statusMark(st) {
-    const short = {
-      ok: ['可用', 'ok'], usable: ['可用', 'ok'], soon: ['临期', 'soon'], today: ['今天', 'today'],
-      expired: ['过期', 'expired'], wait: ['未发', 'wait'], used: ['已用', 'used'],
-      usedup: ['用完', 'used'], empty: ['未填', 'wait']
-    };
-    const item = short[st] || ['——', 'wait'];
-    return '<span class="mark ' + item[1] + '"><i></i>' + item[0] + '</span>';
-  }
-  function nearestDate(p) {
-    const line = nearestLine(p) || '';
-    return line.indexOf('最近到期 ') === 0 ? line.slice('最近到期 '.length) : line;
   }
   function accountName(id) {
     const a = state.accounts.find(function (x) { return x.id === id; });
@@ -958,14 +922,11 @@
     return q.split(/\s+/).every(function (part) { return blob.indexOf(part) >= 0; });
   }
   function statsOf(list) {
-    const t = { all: 0, usable: 0, soon: 0, today: 0, expired: 0, left: 0 };
+    const t = { all: 0, usable: 0, left: 0 };
     list.forEach(function (p) {
       const x = tally(p);
       t.all += x.all;
       t.usable += x.usable;
-      t.soon += x.soon;
-      t.today += x.today;
-      t.expired += x.expired;
       t.left += x.usable + x.wait;
     });
     return t;
@@ -1071,7 +1032,18 @@
       '<button type="button" data-act="theme">' + (document.documentElement.getAttribute('data-theme') === 'dark' ? '白天' : '黑夜') + '</button>' +
       '</nav></div></div>';
   }
+  function statButtons(st) {
+    const items = [
+      ['all', st.all, '总数', '全部卡券'],
+      ['usable', st.usable, '可用', '含临期和今天'],
+      ['left', st.left, '剩余卡券', '未使用且未过期']
+    ];
+    return '<div class="stats">' + items.map(function (it) {
+      return '<button type="button" class="stat' + (ui.filter === it[0] ? ' on' : '') + '" data-act="filter" data-f="' + it[0] + '"><b>' + it[1] + '</b><span>' + it[2] + '</span><em>' + it[3] + '</em></button>';
+    }).join('') + '</div></header>';
+  }
   function pageHome() {
+    if (ui.filter === 'soon' || ui.filter === 'today' || ui.filter === 'expired') ui.filter = 'all';
     const list = scopedProjects();
     const st = statsOf(list);
     const chips = '<button type="button" class="chip' + (state.currentAccountId === 'all' ? ' on' : '') + '" data-act="set-acc" data-id="all">全部账号</button>' +
@@ -1079,13 +1051,10 @@
         const n = state.projects.filter(function (p) { return accountIdsOf(p).indexOf(a.id) >= 0; }).length;
         return '<button type="button" class="chip' + (state.currentAccountId === a.id ? ' on' : '') + '" data-act="set-acc" data-id="' + esc(a.id) + '">' + esc(a.name) + '·' + n + '</button>';
       }).join('');
-    return headerHTML('home') + '</header>' + totalsRow(st) +
+    return headerHTML('home') + statButtons(st) + moneyBar() +
       '<div class="chips">' + chips + '</div>' +
       '<div id="list">' + listHTML() + '</div>' +
       (testErrs.length ? '<div class="banner">自检未通过：' + esc(testErrs.join('；')) + '</div>' : '');
-  }
-  function policyOps(p) {
-    return '<div class="ops"><button type="button" class="btn small primary" data-act="open" data-id="' + esc(p.id) + '">详情</button><button type="button" class="btn small ghost" data-act="edit" data-id="' + esc(p.id) + '">编辑</button><button type="button" class="btn small danger" data-act="del-project" data-id="' + esc(p.id) + '">删除</button></div>';
   }
   function listHTML() {
     const rows = scopedProjects().filter(matchFilter).filter(matchQ).slice().reverse();
@@ -1093,21 +1062,15 @@
       return '<div class="card empty"><h2>还没有保单</h2><p class="muted">点下面添加，或到「数据」里导入手机版表格。</p><div class="ops" style="justify-content:center"><button type="button" class="btn primary" data-act="add">添加保单</button><button type="button" class="btn ghost" data-act="sample">填入示例</button></div></div>';
     }
     if (!rows.length) return '<div class="card empty"><h2>这个筛选下没有保单</h2><p class="muted">换一个状态，或清空搜索。</p></div>';
-    let body = '';
-    let cards = '';
-    rows.forEach(function (p) {
+    const showAcc = state.currentAccountId === 'all' || rows.some(function (p) { return accountIdsOf(p).length > 1; });
+    return '<div class="m-list">' + rows.map(function (p) {
+      const t = tally(p);
       const m = projectMoney(p);
-      const exp = nearestDate(p) || '—';
-      const acc = accountCopiesLabel(p) || accountLabel(p) || '未分配';
-      const issue = p.firstIssue || '—';
-      const name = '<button type="button" class="name-btn" data-act="open" data-id="' + esc(p.id) + '">' + esc(p.name + profitRateLabel(m.cost, m.cash)) + '</button>';
-      const mark = statusMark(projectStatus(p));
-      const amt = '<b class="amt">' + yuan(m.remain) + '</b>';
-      const ops = policyOps(p);
-      body += '<tr><td>' + name + '</td><td>' + mark + '</td><td class="muted">' + esc(exp) + '</td><td>' + amt + '</td><td class="muted">' + esc(acc) + '</td><td class="muted">' + esc(issue) + '</td><td class="ops-cell">' + ops + '</td></tr>';
-      cards += '<article class="card policy"><div class="policy-line">' + name + mark + '<span class="exp">' + esc(exp) + '</span>' + amt + '</div><p class="subline">' + esc(acc) + ' · 投保 ' + esc(issue) + '</p>' + ops + '</article>';
-    });
-    return '<div class="card sheet only-d"><table><thead><tr><th>保单</th><th>状态</th><th>到期</th><th>金额</th><th>账号</th><th>投保日期</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div><div class="m-list blocks">' + cards + '</div>';
+      return '<article class="card policy"><div class="policy-top"><button type="button" class="name-btn" data-act="open" data-id="' + esc(p.id) + '">' + esc(p.name + profitRateLabel(m.cost, m.cash)) + '</button>' + pill(projectStatus(p)) + '</div>' +
+        '<p class="muted sum">' + esc(seriesSummary(p)) + (p.note ? '<br>' + esc(p.note) : '') + '</p>' + priceLine(m) +
+        '<p class="muted policy-meta">' + countLine(t) + (showAcc ? '·' + esc(accountCopiesLabel(p) || accountLabel(p)) : '') + '<br>' + esc(nearestLine(p) || '暂无可用券') + '</p>' +
+        '<div class="ops"><button type="button" class="btn small primary" data-act="open" data-id="' + esc(p.id) + '">详情</button><button type="button" class="btn small ghost" data-act="edit" data-id="' + esc(p.id) + '">编辑</button><button type="button" class="btn small danger" data-act="del-project" data-id="' + esc(p.id) + '">删除</button></div></article>';
+    }).join('') + '</div>';
   }
   function pageDetail(id) {
     const p = state.projects.find(function (x) { return x.id === id; });

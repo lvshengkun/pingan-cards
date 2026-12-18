@@ -165,7 +165,8 @@
   .policy .sum, .policy .policy-meta { margin: 6px 0 0; }
   .muted.policy-meta { display: none; }
   .policy .price-line { margin-top: 12px; }
-  .policy .ops { margin-top: 12px; justify-content: flex-end; align-items: center; }
+  .policy .ops { margin-top: 12px; justify-content: flex-start; align-items: center; }
+  .policy .buy-date { margin-right: auto; white-space: nowrap; }
   @media (min-width: 861px) {
     .wrap { max-width: 1200px; }
     .chips { flex-wrap: wrap; overflow: visible; }
@@ -180,7 +181,7 @@
     .policy .sum { grid-column: 1; grid-row: 2; margin: 0; }
     .policy .policy-meta { grid-column: 1; grid-row: 3; margin: 0; }
     .policy .price-line { grid-column: 2; grid-row: 1 / span 2; margin: 0; align-self: center; }
-    .policy .ops { grid-column: 2; grid-row: 3; margin: 0; }
+    .policy .ops { grid-column: 1 / -1; grid-row: 3; margin: 0; }
   }
   .section { margin-top: 14px; }
   .section h2 { font-size: 16px; margin: 0 0 8px; }
@@ -1058,7 +1059,12 @@
       (testErrs.length ? '<div class="banner">自检未通过：' + esc(testErrs.join('；')) + '</div>' : '');
   }
   function listHTML() {
-    const rows = scopedProjects().filter(matchFilter).filter(matchQ).slice().reverse();
+    const rows = scopedProjects().filter(matchFilter).filter(matchQ).slice().sort(function (a, b) {
+      const da = a.firstIssue || '';
+      const db = b.firstIssue || '';
+      if (da === db) return 0;
+      return da < db ? 1 : -1;
+    });
     if (!state.projects.length) {
       return '<div class="card empty"><h2>还没有保单</h2><p class="muted">点下面添加，或到「数据」里导入手机版表格。</p><div class="ops" style="justify-content:center"><button type="button" class="btn primary" data-act="add">添加保单</button><button type="button" class="btn ghost" data-act="sample">填入示例</button></div></div>';
     }
@@ -1070,7 +1076,7 @@
       return '<article class="card policy"><div class="policy-top"><button type="button" class="name-btn" data-act="open" data-id="' + esc(p.id) + '">' + esc(p.name + profitRateLabel(m.cost, m.cash)) + '</button>' + pill(projectStatus(p)) + '</div>' +
         '<p class="muted sum">' + esc(seriesSummary(p)) + (p.note ? '<br>' + esc(p.note) : '') + '</p>' + priceLine(m) +
         '<p class="muted policy-meta">' + countLine(t) + (showAcc ? '·' + esc(accountCopiesLabel(p) || accountLabel(p)) : '') + '<br>' + esc(nearestLine(p) || '暂无可用券') + '</p>' +
-        '<div class="ops"><span class="muted">购买日期' + esc(p.firstIssue || '—') + '</span><button type="button" class="btn small primary" data-act="open" data-id="' + esc(p.id) + '">详情</button><button type="button" class="btn small ghost" data-act="edit" data-id="' + esc(p.id) + '">编辑</button><button type="button" class="btn small danger" data-act="del-project" data-id="' + esc(p.id) + '">删除</button></div></article>';
+        '<div class="ops"><span class="muted buy-date">购买日期' + esc(p.firstIssue || '—') + '</span><button type="button" class="btn small primary" data-act="open" data-id="' + esc(p.id) + '">详情</button><button type="button" class="btn small ghost" data-act="edit" data-id="' + esc(p.id) + '">编辑</button><button type="button" class="btn small danger" data-act="del-project" data-id="' + esc(p.id) + '">删除</button></div></article>';
     }).join('') + '</div>';
   }
   function pageDetail(id) {

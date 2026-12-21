@@ -1121,7 +1121,7 @@
     const items = [
       ['all', st.all, '总数', '全部卡券'],
       ['usable', st.usable, '可用', '含临期和今天'],
-      ['left', st.left, '剩余卡券', '未使用且未过期']
+      ['left', st.left, '剩余卡券', '未使用']
     ];
     return '<div class="stats">' + items.map(function (it) {
       return '<button type="button" class="stat' + (ui.filter === it[0] ? ' on' : '') + '" data-act="filter" data-f="' + it[0] + '"><b>' + it[1] + '</b><span>' + it[2] + '</span><em>' + it[3] + '</em></button>';

@@ -407,9 +407,15 @@
     if (!Number.isFinite(n) || n < 0) return 0;
     return roundMoney(n);
   }
-  function yuan(n) {
+  function moneyText(n) {
     const x = roundMoney(n);
-    return (x < 0 ? '-' : '') + '¥' + Math.abs(x).toFixed(2);
+    const abs = Math.abs(x);
+    const text = abs.toFixed(2).replace(/\.00$/, '');
+    return (x < 0 ? '-' : '') + text;
+  }
+  function yuan(n) {
+    const text = moneyText(n);
+    return text.charAt(0) === '-' ? '-¥' + text.slice(1) : '¥' + text;
   }
   function monthStep(gift) {
     const n = gift && gift.perMonth | 0;
@@ -895,12 +901,12 @@
   function moneyBar() {
     const t = moneyOfAll();
     const useBtn = monthCashableCount() ? '<button type="button" class="btn ghost" data-act="use-month">使用本月卡券</button>' : '';
-    let cells = '<div><b>' + yuan(t.cost) + '</b><span>总支出</span></div>' +
-      '<div class="' + (t.profit < 0 ? 'down' : '') + '"><b>' + yuan(t.profit) + '</b><span>总利润</span></div>' +
-      '<div><b>' + yuan(t.remain) + '</b><span>剩余变现</span></div>';
-    if (t.monthOpen) cells += '<div><b>' + yuan(t.monthOpen) + '</b><span>本月可变现金额</span></div>';
-    if (t.monthUsed) cells += '<div><b>' + yuan(t.monthUsed) + '</b><span>本月已变现</span></div>';
-    if (t.monthNext) cells += '<div><b>' + yuan(t.monthNext) + '</b><span>下月可变现</span></div>';
+    let cells = '<div><b>' + moneyText(t.cost) + '</b><span>总支出</span></div>' +
+      '<div class="' + (t.profit < 0 ? 'down' : '') + '"><b>' + moneyText(t.profit) + '</b><span>总利润</span></div>' +
+      '<div><b>' + moneyText(t.remain) + '</b><span>剩余变现</span></div>';
+    if (t.monthOpen) cells += '<div><b>' + moneyText(t.monthOpen) + '</b><span>本月可变现金额</span></div>';
+    if (t.monthUsed) cells += '<div><b>' + moneyText(t.monthUsed) + '</b><span>本月已变现</span></div>';
+    if (t.monthNext) cells += '<div><b>' + moneyText(t.monthNext) + '</b><span>下月可变现</span></div>';
     return '<section class="card money-card"><div class="money-head"><div class="money-label">' + esc(moneyScopeLabel()) + '</div><div class="money-actions">' + useBtn +
       '<button type="button" class="btn primary" data-act="add">添加保单</button></div></div><div class="money">' + cells + '</div></section>';
   }

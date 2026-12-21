@@ -2103,6 +2103,9 @@
     const app = document.getElementById('app');
     const focusQ = document.activeElement && document.activeElement.id === 'q';
     const qPos = focusQ ? document.activeElement.selectionStart : 0;
+    const chipBar = route.name === 'home' ? document.querySelector('.chips') : null;
+    const chipScroll = chipBar ? chipBar.scrollLeft : 0;
+    const pageY = route.name === 'home' ? window.scrollY : 0;
     if (route.name === 'edit') {
       if (!editDraft || editDraft.key !== route.key) editDraft = makeDraft(route.id);
       app.innerHTML = pageEdit();
@@ -2117,6 +2120,10 @@
       scrollHome = false;
       window.scrollTo(0, 0);
       requestAnimationFrame(function () { window.scrollTo(0, 0); });
+    } else if (route.name === 'home') {
+      const nextChips = document.querySelector('.chips');
+      if (nextChips) nextChips.scrollLeft = chipScroll;
+      window.scrollTo(0, pageY);
     }
     if (focusQ) {
       const q = document.getElementById('q');

@@ -1150,7 +1150,7 @@
   }
   function nextChargeLabel(day) {
     const last = chargeMonthLastDay();
-    const next = chargeDayOf(day) + 8;
+    const next = chargeDayOf(day) + 7;
     if (next <= last) return next + '日';
     return '下月' + (next - last) + '日';
   }
@@ -1178,7 +1178,7 @@
     }).join('');
     return headerHTML('home') + '</header><div class="section"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
       '<div class="card pad"><div class="page-title"><h2>充电列表</h2></div>' +
-      '<p class="muted">每个账号自己登记。张数选 1 到 10 张，日期只选本月的日，默认本月最后一天。下次充电日期按登记日往后加 8 天。改完会跟着云端同步一起保存。</p>' +
+      '<p class="muted">每个账号自己登记。张数选 1 到 10 张，日期只选本月的日，默认本月最后一天。下次充电日期按登记日往后加 7 天。改完会跟着云端同步一起保存。</p>' +
       rows + '</div></div>';
   }
   function pageHome() {

@@ -211,6 +211,7 @@
   .charge-acc { display: grid; grid-template-columns: minmax(88px, 1fr) 92px 92px; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
   .charge-acc:first-child { border-top: 0; }
   .charge-acc b { font-size: 14px; }
+  .charge-next { font-weight: 500; color: var(--sub); font-size: 12px; }
   .charge-acc select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; background: var(--input); color: var(--ink); }
   .money, .price-line { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .money { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1076,7 +1077,7 @@
       const day = cur.day | 0;
       nextCharge[a.id] = {
         count: count >= 1 && count <= 10 ? count : '',
-        day: day >= 1 && day <= 31 ? day : 31
+        day: chargeDayOf(day)
       };
       if (!chargeReg[a.id] || chargeReg[a.id].count !== nextCharge[a.id].count || chargeReg[a.id].day !== nextCharge[a.id].day) changed = true;
     });
@@ -1138,13 +1139,27 @@
       return '<button type="button" class="stat' + (ui.filter === it[0] ? ' on' : '') + '" data-act="filter" data-f="' + it[0] + '"><b>' + it[1] + '</b><span>' + it[2] + '</span><em>' + it[3] + '</em></button>';
     }).join('') + '</div></header>';
   }
+  function chargeMonthLastDay() {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  }
+  function chargeDayOf(day) {
+    const last = chargeMonthLastDay();
+    const n = day | 0;
+    return n >= 1 && n <= last ? n : last;
+  }
+  function nextChargeLabel(day) {
+    const last = chargeMonthLastDay();
+    const next = chargeDayOf(day) + 8;
+    if (next <= last) return next + '日';
+    return '下月' + (next - last) + '日';
+  }
   function chargeRegOf(accountId) {
     const cur = state.chargeReg && state.chargeReg[accountId] ? state.chargeReg[accountId] : {};
     const count = cur.count | 0;
-    const day = cur.day | 0;
     return {
       count: count >= 1 && count <= 10 ? count : '',
-      day: day >= 1 && day <= 31 ? day : 31
+      day: chargeDayOf(cur.day)
     };
   }
   function chargeOptions(from, to, selected, suffix) {
@@ -1157,13 +1172,13 @@
     const rows = state.accounts.map(function (a) {
       const reg = chargeRegOf(a.id);
       const countHtml = '<option value="">张数</option>' + chargeOptions(1, 10, reg.count, '张');
-      return '<div class="charge-acc"><b>' + esc(a.name) + '</b>' +
+      return '<div class="charge-acc"><b>' + esc(a.name) + ' <span class="charge-next">(下次充电日期:' + esc(nextChargeLabel(reg.day)) + ')</span></b>' +
         '<select data-act="charge-count" data-id="' + esc(a.id) + '" aria-label="' + esc(a.name) + '充电张数">' + countHtml + '</select>' +
-        '<select data-act="charge-day" data-id="' + esc(a.id) + '" aria-label="' + esc(a.name) + '充电日期">' + chargeOptions(1, 31, reg.day, '日') + '</select></div>';
+        '<select data-act="charge-day" data-id="' + esc(a.id) + '" aria-label="' + esc(a.name) + '充电日期">' + chargeOptions(1, chargeMonthLastDay(), reg.day, '日') + '</select></div>';
     }).join('');
     return headerHTML('home') + '</header><div class="section"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
       '<div class="card pad"><div class="page-title"><h2>充电列表</h2></div>' +
-      '<p class="muted">每个账号自己登记。张数选 1 到 10 张，日期只选日，默认 31 日。改完会跟着云端同步一起保存。</p>' +
+      '<p class="muted">每个账号自己登记。张数选 1 到 10 张，日期只选本月的日，默认本月最后一天。下次充电日期按登记日往后加 8 天。改完会跟着云端同步一起保存。</p>' +
       rows + '</div></div>';
   }
   function pageHome() {
@@ -2674,11 +2689,12 @@
         cur.count = n >= 1 && n <= 10 ? n : '';
       } else {
         const day = el.value | 0;
-        cur.day = day >= 1 && day <= 31 ? day : 31;
+        cur.day = chargeDayOf(day);
       }
       state.chargeReg = state.chargeReg || {};
       state.chargeReg[acc] = cur;
       persist();
+      render();
       toast('已保存');
       return;
     }
@@ -3238,7 +3254,8 @@
     const chargeData = { accounts: [{ id: 'a', name: '甲' }, { id: 'b', name: '乙' }], projects: [], chargeReg: { a: { count: 12, day: 0 }, b: { count: 3, day: 31 }, gone: { count: 2, day: 5 } } };
     normalize(chargeData);
     eq(chargeData.chargeReg.a.count, '', 'charge-count');
-    eq(chargeData.chargeReg.a.day, 31, 'charge-day');
+    eq(chargeData.chargeReg.a.day, chargeMonthLastDay(), 'charge-day');
+    eq(chargeData.chargeReg.b.day, chargeDayOf(31), 'charge-keep-day');
     eq(chargeData.chargeReg.b.count, 3, 'charge-keep');
     eq(chargeData.chargeReg.gone, undefined, 'charge-drop');
     eq(settleMonth(viewOf(share, 'b'), shareG, shareG.holders.b, '2026-11-30'), 2, 'share-b');

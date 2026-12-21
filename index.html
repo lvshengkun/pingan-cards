@@ -937,7 +937,7 @@
       '<span class="' + (m.profit < 0 ? 'down' : '') + '"><em>总利润</em><b>' + yuan(m.profit) + '</b></span></div>';
   }
   function shownMoney(n) {
-    return ui.hideMoney ? '****' : moneyText(n);
+    return ui.hideMoney ? '****' : yuan(n);
   }
   function eyeIcon() {
     if (ui.hideMoney) {

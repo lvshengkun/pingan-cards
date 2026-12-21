@@ -149,7 +149,7 @@
   .g-id { display: none; }
   td { word-break: break-word; }
   .muted { color: var(--sub); font-size: 13px; }
-  .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+  .pill { display: inline-flex; align-items: center; flex: none; white-space: nowrap; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
   .pill.ok { background: var(--ok-bg); color: var(--ok-ink); }
   .pill.soon { background: var(--soon-bg); color: var(--orange); }
   .pill.today { background: var(--today-bg); color: var(--today-ink); }
@@ -208,8 +208,8 @@
   .money, .price-line { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .money { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .money div, .price-line span { background: var(--help); border-radius: 12px; padding: 8px 10px; }
-  .money b, .price-line b { display: block; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .money span, .price-line em { display: block; font-style: normal; font-size: 12px; color: var(--sub); }
+  .money b, .price-line b { display: block; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .money span, .price-line em { display: block; font-style: normal; font-size: 12px; color: var(--sub); white-space: nowrap; }
   .money .down b, .price-line .down b, td.down { color: var(--red); }
   .help { background: var(--help); border-radius: 12px; padding: 10px 12px; color: var(--sub); font-size: 13px; }
   .checks { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -307,8 +307,8 @@
   const KEY = 'hcz-cards-v1';
   const STATUS = {
     ok: ['可用中', 'ok'], usable: ['可用', 'ok'], soon: ['临期', 'soon'], today: ['今天到期', 'today'],
-    expired: ['已过期', 'expired'], wait: ['未发放', 'wait'], used: ['已使用', 'used'],
-    usedup: ['已用完', 'usedup'], empty: ['未填写', 'wait']
+    expired: ['已使用', 'expired'], wait: ['未发放', 'wait'], used: ['已使用', 'used'],
+    usedup: ['已用完', 'expired'], empty: ['未填写', 'wait']
   };
   let seq = 1;
   let state = null;
@@ -658,7 +658,7 @@
     if (st === 'wait') return '未发放';
     const n = daysLeft(exp);
     if (n == null) return '—';
-    if (n < 0) return '过期 ' + (-n) + ' 天';
+    if (n < 0) return '已使用';
     if (n === 0) return '今天到期';
     return '剩 ' + n + ' 天';
   }
@@ -688,7 +688,13 @@
   }
   function countLine(t) {
     const left = t.usable + t.wait;
-    return '可用 ' + t.usable + ' / ' + t.all + (t.expired ? '·过期 ' + t.expired : '') + '·剩余 ' + left + ' 张';
+    return '可用 ' + t.usable + ' / ' + t.all + (t.expired ? '·已使用 ' + t.expired : '') + '·剩余 ' + left + ' 张';
+  }
+  function homeStatus(p) {
+    const t = tally(p);
+    if (!t.all) return 'empty';
+    if (t.used + t.expired >= t.all) return 'usedup';
+    return 'wait';
   }
   function projectStatus(p, all) {
     const t = tally(p, all);
@@ -821,10 +827,16 @@
       monthNext: roundMoney(monthNext)
     };
   }
+  function moneyScopeLabel() {
+    if (state.currentAccountId === 'all') return '全部账号合计';
+    const a = state.accounts.find(function (x) { return x.id === state.currentAccountId; });
+    return (a ? a.name : '') + '账号合计';
+  }
   function moneyOfAll() {
     const t = { cost: 0, profit: 0, remain: 0, monthOpen: 0, monthUsed: 0, monthNext: 0 };
-    state.projects.forEach(function (p) {
-      const m = projectMoney(p, null, true);
+    const all = state.currentAccountId === 'all';
+    scopedProjects().forEach(function (p) {
+      const m = projectMoney(p, null, all);
       t.cost += m.spent;
       t.profit += m.profit;
       t.remain += m.remain;
@@ -837,11 +849,17 @@
       monthOpen: roundMoney(t.monthOpen), monthUsed: roundMoney(t.monthUsed), monthNext: roundMoney(t.monthNext)
     };
   }
+  function scopeRuns(p) {
+    const ids = accountIdsOf(p);
+    if (state.currentAccountId !== 'all') {
+      return ids.indexOf(state.currentAccountId) >= 0 ? [state.currentAccountId] : [];
+    }
+    return ids.length ? ids : [''];
+  }
   function monthCashableCount() {
     let n = 0;
-    state.projects.forEach(function (p) {
-      const ids = accountIdsOf(p);
-      const runs = ids.length ? ids : [''];
+    scopedProjects().forEach(function (p) {
+      const runs = scopeRuns(p);
       runs.forEach(function (id) {
         const view = id ? viewOf(p, id) : p;
         (p.series || []).forEach(function (g) {
@@ -854,9 +872,8 @@
   function useMonthCards() {
     const today = todayStr();
     let n = 0;
-    state.projects.forEach(function (p) {
-      const ids = accountIdsOf(p);
-      const runs = ids.length ? ids : [''];
+    scopedProjects().forEach(function (p) {
+      const runs = scopeRuns(p);
       runs.forEach(function (id) {
         const view = id ? viewOf(p, id) : p;
         (p.series || []).forEach(function (g) {
@@ -880,11 +897,11 @@
     const useBtn = monthCashableCount() ? '<button type="button" class="btn ghost" data-act="use-month">使用本月卡券</button>' : '';
     let cells = '<div><b>' + yuan(t.cost) + '</b><span>总支出</span></div>' +
       '<div class="' + (t.profit < 0 ? 'down' : '') + '"><b>' + yuan(t.profit) + '</b><span>总利润</span></div>' +
-      '<div><b>' + yuan(t.remain) + '</b><span>剩余变现金额</span></div>';
+      '<div><b>' + yuan(t.remain) + '</b><span>剩余变现</span></div>';
     if (t.monthOpen) cells += '<div><b>' + yuan(t.monthOpen) + '</b><span>本月可变现金额</span></div>';
-    if (t.monthUsed) cells += '<div><b>' + yuan(t.monthUsed) + '</b><span>本月已变现金额</span></div>';
-    if (t.monthNext) cells += '<div><b>' + yuan(t.monthNext) + '</b><span>下月可变现金额</span></div>';
-    return '<section class="card money-card"><div class="money-head"><div class="money-label">全部账号合计</div><div class="money-actions">' + useBtn +
+    if (t.monthUsed) cells += '<div><b>' + yuan(t.monthUsed) + '</b><span>本月已变现</span></div>';
+    if (t.monthNext) cells += '<div><b>' + yuan(t.monthNext) + '</b><span>下月可变现</span></div>';
+    return '<section class="card money-card"><div class="money-head"><div class="money-label">' + esc(moneyScopeLabel()) + '</div><div class="money-actions">' + useBtn +
       '<button type="button" class="btn primary" data-act="add">添加保单</button></div></div><div class="money">' + cells + '</div></section>';
   }
   function pill(st) {
@@ -1073,7 +1090,7 @@
     return '<div class="m-list">' + rows.map(function (p) {
       const t = tally(p);
       const m = projectMoney(p);
-      return '<article class="card policy"><div class="policy-top"><button type="button" class="name-btn" data-act="open" data-id="' + esc(p.id) + '">' + esc(p.name + profitRateLabel(m.cost, m.cash)) + '</button>' + pill(projectStatus(p)) + '</div>' +
+      return '<article class="card policy"><div class="policy-top"><button type="button" class="name-btn" data-act="open" data-id="' + esc(p.id) + '">' + esc(p.name + profitRateLabel(m.cost, m.cash)) + '</button>' + pill(homeStatus(p)) + '</div>' +
         '<p class="muted sum">' + esc(seriesSummary(p)) + (p.note ? '<br>' + esc(p.note) : '') + '</p>' + priceLine(m) +
         '<p class="muted policy-meta">' + countLine(t) + (showAcc ? '·' + esc(accountCopiesLabel(p) || accountLabel(p)) : '') + '<br>' + esc(nearestLine(p) || '暂无可用券') + '</p>' +
         '<div class="ops"><span class="muted buy-date">购买日期' + esc(p.firstIssue || '—') + '</span><button type="button" class="btn small primary" data-act="open" data-id="' + esc(p.id) + '">详情</button><button type="button" class="btn small ghost" data-act="edit" data-id="' + esc(p.id) + '">编辑</button><button type="button" class="btn small danger" data-act="del-project" data-id="' + esc(p.id) + '">删除</button></div></article>';
@@ -1095,7 +1112,7 @@
       '<div class="grid-2"><label class="field">投保日期<input type="date" data-act="first" data-id="' + esc(p.id) + '" value="' + esc(p.firstIssue || '') + '"></label>' +
       '<label class="field">有效期(月)<input type="number" min="1" data-act="valid" data-id="' + esc(p.id) + '" value="' + esc(p.validMonths) + '"></label></div>' +
       (p.note ? '<p class="muted">备注：' + esc(p.note) + '</p>' : '') +
-      '<p class="help">每张卡券在自己那个月的月初生效、月末失效，今天晚于月末就自动变为已过期。剩余可变现只计算还没过期、也还没使用的卡券。礼包里的每月张数按一份填写。每个账号的购买份数分开计算，使用一张只减少这个账号的张数。同一个月的实际张数用完后才顺延到下月。</p></div>' +
+      '<p class="help">每张卡券在自己那个月的月初生效、月末失效。到期日早于今天的卡券显示为已使用，发放日晚于今天的显示为未发放；手动点过已使用的仍算已使用。剩余变现只计算还没到期、也还没使用的卡券金额。礼包里的每月张数按一份填写。每个账号的购买份数分开计算，使用一张只减少这个账号的张数。同一个月的实际张数用完后才顺延到下月。</p></div>' +
       '<div class="card section">' + (gifts || '<div class="empty">还没有礼包</div>') + '</div></div>';
   }
   function giftBlock(p, g, gi, accountId) {
@@ -1597,7 +1614,7 @@
     return rows;
   }
   function buildDetailRows(projects, accounts) {
-    const labels = { used: '已使用', expired: '已过期', wait: '未发放', today: '今天到期', soon: '临期', usable: '可用' };
+    const labels = { used: '已使用', expired: '已使用', wait: '未发放', today: '今天到期', soon: '临期', usable: '可用' };
     const rows = [['账号', '保单', '礼包', '序号', '状态', '发放日', '发放方式', '到期日', '到期方式', '剩余天数', '使用日', '备注']];
     projects.forEach(function (p) {
       const ids = accountIdsOf(p);
@@ -2206,7 +2223,7 @@
     if (act === 'use-month') {
       const n = monthCashableCount();
       if (!n) return;
-      const ok = await openModal({ title: '使用本月卡券？', text: '将使用全部账号里本月可用的 ' + n + ' 张卡券。', okText: '使用' });
+      const ok = await openModal({ title: '使用本月卡券？', text: '将使用' + (state.currentAccountId === 'all' ? '全部账号' : '当前账号') + '里本月可用的 ' + n + ' 张卡券。', okText: '使用' });
       if (!ok) return;
       const done = useMonthCards();
       if (!done) return;

@@ -1063,9 +1063,14 @@
       p.copies = nextMap[p.accountId] || base;
       p.series.forEach(function (g) { trimGift(p, g); });
     });
+    syncChargeAccounts(data);
+  }
+  function syncChargeAccounts(data) {
+    data = data || state;
     const chargeReg = data.chargeReg && typeof data.chargeReg === 'object' ? data.chargeReg : {};
     const nextCharge = {};
-    data.accounts.forEach(function (a) {
+    let changed = !data.chargeReg || typeof data.chargeReg !== 'object';
+    (data.accounts || []).forEach(function (a) {
       const cur = chargeReg[a.id] || {};
       const count = cur.count | 0;
       const day = cur.day | 0;
@@ -1073,8 +1078,13 @@
         count: count >= 1 && count <= 10 ? count : '',
         day: day >= 1 && day <= 31 ? day : 31
       };
+      if (!chargeReg[a.id] || chargeReg[a.id].count !== nextCharge[a.id].count || chargeReg[a.id].day !== nextCharge[a.id].day) changed = true;
+    });
+    Object.keys(chargeReg).forEach(function (id) {
+      if (!nextCharge[id]) changed = true;
     });
     data.chargeReg = nextCharge;
+    return changed;
   }
   function ensure() {
     if (!state.accounts.length) {
@@ -1085,6 +1095,7 @@
     if (state.currentAccountId !== 'all' && !state.accounts.some(function (a) { return a.id === state.currentAccountId; })) {
       state.currentAccountId = state.accounts[0].id;
     }
+    if (syncChargeAccounts(state)) persist();
   }
   function load() {
     try {
@@ -1142,6 +1153,7 @@
     return html;
   }
   function pageCharge() {
+    syncChargeAccounts(state);
     const rows = state.accounts.map(function (a) {
       const reg = chargeRegOf(a.id);
       const countHtml = '<option value="">张数</option>' + chargeOptions(1, 10, reg.count, '张');
@@ -1743,6 +1755,7 @@
     if (!acc) {
       acc = { id: uid('a'), name: name || '我的好车主', note: '' };
       state.accounts.push(acc);
+      syncChargeAccounts(state);
     }
     return acc;
   }
@@ -2305,6 +2318,7 @@
       if (state.accounts.some(function (a) { return a.name === name; })) return toast('已有同名账号');
       const a = { id: uid('a'), name: name, note: '' };
       state.accounts.push(a);
+      syncChargeAccounts(state);
       editDraft = readDraft();
       if (editDraft.accountIds.indexOf(a.id) < 0) editDraft.accountIds.push(a.id);
       editDraft.accountCopies = editDraft.accountCopies || {};
@@ -2424,6 +2438,7 @@
       const a = { id: uid('a'), name: name, note: '' };
       state.accounts.push(a);
       state.currentAccountId = a.id;
+      syncChargeAccounts(state);
       mutate();
       toast('已新建 ' + name);
       return;

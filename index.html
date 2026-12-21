@@ -7,7 +7,8 @@
 <title>card</title>
 <script>
   (function () {
-    var saved = localStorage.getItem('hcz-theme');
+    var saved = null;
+    try { saved = localStorage.getItem('hcz-theme'); } catch (e) {}
     var theme = saved === 'light' || saved === 'dark' ? saved : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     document.documentElement.setAttribute('data-theme', theme);
   })();
@@ -324,6 +325,33 @@
 <script>
 (function () {
   const KEY = 'hcz-cards-v1';
+  const memoryStore = {};
+  let storageWarned = false;
+  function storageGet(key) {
+    try {
+      const value = localStorage.getItem(key);
+      if (value != null) return value;
+    } catch (e) {}
+    return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+  }
+  function storageSet(key, value) {
+    memoryStore[key] = String(value);
+    try {
+      localStorage.setItem(key, String(value));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function storageRemove(key) {
+    delete memoryStore[key];
+    try { localStorage.removeItem(key); } catch (e) {}
+  }
+  function noteStorageFallback() {
+    if (storageWarned) return;
+    storageWarned = true;
+    toast('这个窗口不能写入浏览器存储，数据和同步码只保留到关闭页面');
+  }
   const STATUS = {
     ok: ['可用中', 'ok'], usable: ['可用', 'ok'], soon: ['临期', 'soon'], today: ['今天到期', 'today'],
     expired: ['已使用', 'expired'], wait: ['未发放', 'wait'], used: ['已使用', 'used'],
@@ -333,7 +361,7 @@
   let state = null;
   let editDraft = null;
   let ui = { filter: 'all', q: '', hideMoney: false, chargePick: {} };
-  try { ui.hideMoney = localStorage.getItem('hcz-hide-money') === '1'; } catch (e) {}
+  ui.hideMoney = storageGet('hcz-hide-money') === '1';
   let syncHandle = null;
   let syncStatus = '未绑定同步文件';
   let cloudStatus = '未开启云端同步';
@@ -1059,7 +1087,7 @@
   }
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = storageGet(KEY);
       state = raw ? JSON.parse(raw) : bootstrap();
     } catch (e) {
       state = bootstrap();
@@ -1070,8 +1098,7 @@
   function persist(opts) {
     opts = opts || {};
     if (!opts.keepTime) state.updatedAt = new Date().toISOString();
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { toast('浏览器无法保存，请马上导出 JSON'); }
+    if (!storageSet(KEY, JSON.stringify(state))) noteStorageFallback();
     if (!opts.skipSync) scheduleSync();
   }
   function mutate() { persist(); render(); }
@@ -2355,7 +2382,7 @@
     if (act === 'theme') {
       var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
-      try { localStorage.setItem('hcz-theme', next); } catch (err) {}
+      storageSet('hcz-theme', next);
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', next === 'dark' ? '#101816' : '#0b6b43');
       render();
@@ -2366,7 +2393,7 @@
     if (act === 'filter') { ui.filter = el.dataset.f; render(); return; }
     if (act === 'toggle-money') {
       ui.hideMoney = !ui.hideMoney;
-      try { localStorage.setItem('hcz-hide-money', ui.hideMoney ? '1' : '0'); } catch (e) {}
+      storageSet('hcz-hide-money', ui.hideMoney ? '1' : '0');
       render();
       return;
     }
@@ -2677,7 +2704,7 @@
     if (act === 'cloud-off') {
       const ans = await openModal({ title: '停止本机云端同步？', text: '这台浏览器不再上传或下载。云端备份还在，其他设备不受影响。', okText: '停止' });
       if (!ans) return;
-      localStorage.removeItem(CLOUD_KEY);
+      storageRemove(CLOUD_KEY);
       setCloudStatus('未开启云端同步');
       render();
       toast('已停止本机同步');
@@ -2856,13 +2883,13 @@
   const CLOUD_KEY = 'hcz-cloud-v1';
   function cloudCfg() {
     try {
-      const o = JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null');
+      const o = JSON.parse(storageGet(CLOUD_KEY) || 'null');
       if (!o || !o.id || !o.token) return null;
       return o;
     } catch (e) { return null; }
   }
   function saveCloudCfg(cfg) {
-    localStorage.setItem(CLOUD_KEY, JSON.stringify({ id: cfg.id, token: cfg.token }));
+    if (!storageSet(CLOUD_KEY, JSON.stringify({ id: cfg.id, token: cfg.token }))) noteStorageFallback();
   }
   function b64url(bytes) {
     let s = '';
@@ -2908,6 +2935,7 @@
     if (/Not Found/i.test(m)) return '找不到云端备份，请检查同步码';
     if (/rate limit/i.test(m)) return 'GitHub 访问太频繁，稍后再试';
     if (/Failed to fetch|NetworkError|network/i.test(m)) return '连不上 GitHub，本机数据仍在';
+    if (/localStorage|Access is denied/i.test(m)) return '这个窗口不能写入浏览器存储，请换普通浏览器窗口打开';
     return m;
   }
   async function ghFetch(token, path, method, body) {
@@ -2954,14 +2982,13 @@
     state = data;
     normalize(state);
     ensure();
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { toast('浏览器无法保存云端数据'); }
+    if (!storageSet(KEY, JSON.stringify(state))) noteStorageFallback();
   }
   async function reconcileCloud() {
     const cfg = cloudCfg();
     if (!cfg) return 'off';
     const remote = await fetchRemote(cfg);
-    const action = pickCloud(state, remote, !!localStorage.getItem(KEY));
+    const action = pickCloud(state, remote, !!storageGet(KEY));
     if (action === 'pull') {
       adoptCloud(remote);
       render();
@@ -3021,7 +3048,7 @@
   async function useCloudCode(raw) {
     const cfg = parseSyncCode(raw);
     const remote = await fetchRemote(cfg);
-    let action = pickCloud(state, remote, !!localStorage.getItem(KEY));
+    let action = pickCloud(state, remote, !!storageGet(KEY));
     if (action === 'push' && state.projects.length && remote.projects.length) {
       const ans = await openModal({
         title: '两边都有数据',
@@ -3107,7 +3134,7 @@
       state = data;
       normalize(state);
       ensure();
-      localStorage.setItem(KEY, JSON.stringify(state));
+      storageSet(KEY, JSON.stringify(state));
       syncStatus = '已采用同步文件中较新的数据';
     } else if (lt > ft) {
       await writeSyncFile();

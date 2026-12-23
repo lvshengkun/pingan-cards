@@ -96,7 +96,22 @@
     box-shadow: var(--shadow);
   }
   .top-row { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+  .brand-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; flex: 1; }
   .brand { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .save-entry {
+    width: 40px; height: 40px; border: 0; border-radius: 12px; padding: 0; flex: none;
+    background: rgba(255,255,255,.16); color: #fff; display: grid; place-items: center;
+  }
+  .save-entry svg { width: 22px; height: 22px; display: block; }
+  .save-title {
+    width: 100%; border: 0; background: transparent; color: var(--ink);
+    font-size: 22px; font-weight: 700; padding: 0; outline: none;
+  }
+  .save-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .save-row input {
+    border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+    background: var(--input); color: var(--ink); width: 100%; min-width: 0;
+  }
   .logo {
     width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.16);
     display: grid; place-items: center; font-weight: 700; flex: none;
@@ -301,6 +316,7 @@
     .gift-edit-head { display: none; }
     .price-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .top-row { flex-direction: column; }
+    .brand-line { width: 100%; }
     .top-side { align-items: stretch; width: 100%; }
     .top-search { width: 100%; }
     .nav { justify-content: flex-start; }
@@ -1098,6 +1114,23 @@
       p.series.forEach(function (g) { trimGift(p, g); });
     });
     syncChargeAccounts(data);
+    normalizeSavings(data);
+  }
+  function normalizeSavings(data) {
+    const book = data.savings && typeof data.savings === 'object' ? data.savings : {};
+    const rows = Array.isArray(book.rows) ? book.rows : [];
+    data.savings = {
+      title: String(book.title || '每月存款'),
+      rows: rows.map(function (row) {
+        row = row && typeof row === 'object' ? row : {};
+        return {
+          id: row.id || uid('s'),
+          date: normalizeDate(row.date) || '',
+          amount: row.amount === '' || row.amount == null ? '' : moneyNum(row.amount)
+        };
+      })
+    };
+    if (!data.savings.rows.length) data.savings.rows.push({ id: uid('s'), date: '', amount: '' });
   }
   function syncChargeAccounts(data) {
     data = data || state;
@@ -1172,7 +1205,8 @@
     const search = active === 'home'
       ? '<input id="q" class="top-search" type="search" placeholder="搜索套餐、礼包" aria-label="搜索套餐、礼包" value="' + esc(ui.q) + '">'
       : '';
-    return '<header class="top"><div class="top-row"><div class="brand"><div class="logo">券</div><div><h1>card</h1><p>' + (cloudCfg() ? '网页版·已开云端同步' : '网页版·数据只在本机') + '</p></div></div>' +
+    return '<header class="top"><div class="top-row"><div class="brand-line"><div class="brand"><div class="logo">券</div><div><h1>card</h1><p>' + (cloudCfg() ? '网页版·已开云端同步' : '网页版·数据只在本机') + '</p></div></div>' +
+      '<button type="button" class="save-entry" data-act="open-save" aria-label="存款" title="存款"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18"/><path d="M16 15h2"/></svg></button></div>' +
       '<div class="top-side">' + search +
       '<nav class="nav">' +
       '<button type="button" class="' + (active === 'home' ? 'on' : '') + '" data-act="go" data-hash="#/">保单' + (state.projects || []).length + '</button>' +
@@ -1218,6 +1252,63 @@
     let html = '';
     for (let n = from; n <= to; n++) html += '<option value="' + n + '"' + (String(selected) === String(n) ? ' selected' : '') + '>' + n + suffix + '</option>';
     return html;
+  }
+  const SAVE_PASS = '123aaa';
+  const SAVE_UNLOCK = 'hcz-save-unlock';
+  function savingsUnlocked() {
+    return storageGet(SAVE_UNLOCK) === '1';
+  }
+  function ensureSavings() {
+    normalizeSavings(state);
+    return state.savings;
+  }
+  function rememberSaveField(el) {
+    if (!el || !el.dataset || !el.dataset.save) return;
+    const book = ensureSavings();
+    if (el.dataset.save === 'title') {
+      book.title = el.value;
+      persist();
+      return;
+    }
+    const row = book.rows.find(function (item) { return item.id === el.dataset.id; });
+    if (!row) return;
+    if (el.dataset.save === 'date') row.date = normalizeDate(el.value) || '';
+    if (el.dataset.save === 'amount') row.amount = el.value === '' ? '' : moneyNum(el.value);
+    persist();
+  }
+  async function openSavePage() {
+    if (!savingsUnlocked()) {
+      const ans = await openModal({
+        title: '输入密码',
+        text: '进入存款页前请输入密码。',
+        html: '<label class="field">密码<input id="save-pass" type="password" autocomplete="off"></label>',
+        okText: '进入'
+      });
+      if (!ans) {
+        if (parseHash().name === 'save') go('#/');
+        return;
+      }
+      const typed = (document.getElementById('save-pass') || {}).value || '';
+      if (typed !== SAVE_PASS) {
+        toast('密码不对');
+        if (parseHash().name === 'save') go('#/');
+        return;
+      }
+      storageSet(SAVE_UNLOCK, '1');
+    }
+    ensureSavings();
+    go('#/save');
+  }
+  function pageSave() {
+    const book = ensureSavings();
+    const rows = book.rows.map(function (row) {
+      return '<div class="save-row"><input type="date" data-save="date" data-id="' + esc(row.id) + '" aria-label="日期" value="' + esc(row.date || '') + '">' +
+        '<input type="number" min="0" step="0.01" inputmode="decimal" data-save="amount" data-id="' + esc(row.id) + '" aria-label="金额" placeholder="金额" value="' + esc(row.amount === '' ? '' : row.amount) + '"></div>';
+    }).join('');
+    return headerHTML('home') + '</header><div class="section"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
+      '<div class="card pad"><input class="save-title" data-save="title" aria-label="存款标题" value="' + esc(book.title) + '">' +
+      '<div class="save-list" style="margin-top:14px">' + rows + '</div>' +
+      '<button type="button" class="btn primary" data-act="save-add">增加</button></div></div>';
   }
   function pageCharge() {
     syncChargeAccounts(state);
@@ -2260,6 +2351,7 @@
     if (parts[0] === 'accounts') return { name: 'accounts' };
     if (parts[0] === 'data') return { name: 'data' };
     if (parts[0] === 'charge') return { name: 'charge' };
+    if (parts[0] === 'save') return { name: 'save' };
     return { name: 'home' };
   }
   function go(hash) {
@@ -2285,6 +2377,12 @@
     else if (route.name === 'accounts') app.innerHTML = pageAccounts();
     else if (route.name === 'data') app.innerHTML = pageData();
     else if (route.name === 'charge') app.innerHTML = pageCharge();
+    else if (route.name === 'save' && !savingsUnlocked()) {
+      app.innerHTML = pageHome();
+      openSavePage();
+      return;
+    }
+    else if (route.name === 'save') app.innerHTML = pageSave();
     else app.innerHTML = pageHome();
     if (scrollHome && route.name === 'home') {
       scrollHome = false;
@@ -2333,6 +2431,13 @@
     const id = el.dataset.id;
     const gi = el.dataset.gi;
     if (act === 'go') return go(el.dataset.hash || '#/');
+    if (act === 'open-save') return openSavePage();
+    if (act === 'save-add') {
+      ensureSavings().rows.push({ id: uid('s'), date: '', amount: '' });
+      persist();
+      render();
+      return;
+    }
     if (act === 'theme') {
       var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
@@ -2698,6 +2803,7 @@
       return;
     }
     if (document.getElementById('f-copy-hint') && (e.target.classList.contains('acc-copies') || (e.target.closest && e.target.closest('#giftBox')) || e.target.id === 'f-cost' || e.target.id === 'f-cash')) refreshDraftPreview();
+    rememberSaveField(e.target);
   });
   function refreshDraftPreview() {
     const hint = document.getElementById('f-copy-hint');
@@ -2731,6 +2837,10 @@
       const num = el.closest('.acc-row').querySelector('.acc-copies');
       if (num) num.disabled = !el.checked;
       refreshDraftPreview();
+      return;
+    }
+    if (el.dataset.save) {
+      rememberSaveField(el);
       return;
     }
     if (el.dataset.act === 'charge-count' || el.dataset.act === 'charge-day') {

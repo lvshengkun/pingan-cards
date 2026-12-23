@@ -107,11 +107,17 @@
     width: 100%; border: 0; background: transparent; color: var(--ink);
     font-size: 22px; font-weight: 700; padding: 0; outline: none;
   }
-  .save-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .save-book { margin-top: 12px; }
+  .save-book + .save-book { margin-top: 16px; }
+  .save-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) auto; gap: 6px; margin-bottom: 6px; align-items: center; }
   .save-row input {
-    border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
-    background: var(--input); color: var(--ink); width: 100%; min-width: 0;
+    border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; height: 34px;
+    background: var(--input); color: var(--ink); width: 100%; min-width: 0; font-size: 13px;
   }
+  .save-row input[type="date"] { cursor: pointer; }
+  .save-delta { min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
+  .save-delta.down { color: var(--red); }
+  .save-add-book { margin-bottom: 4px; }
   .logo {
     width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.16);
     display: grid; place-items: center; font-weight: 700; flex: none;
@@ -320,6 +326,9 @@
     .top-side { align-items: stretch; width: 100%; }
     .top-search { width: 100%; }
     .nav { justify-content: flex-start; }
+    .save-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, .75fr) auto; }
+    .save-row input { height: 32px; padding: 4px 6px; font-size: 12px; }
+    .save-delta { font-size: 13px; min-width: 2em; }
     .dialog { width: 100%; max-height: 100%; height: 100%; margin: 0; border-radius: 0; }
   }
 </style>
@@ -383,6 +392,8 @@
   let syncHandle = null;
   let syncStatus = '未绑定同步文件';
   let cloudStatus = '未开启云端同步';
+  let cloudBooted = false;
+  let pendingEnsurePersist = false;
   let modalCb = null;
   let toastTimer = 0;
   let testErrs = [];
@@ -1116,21 +1127,28 @@
     syncChargeAccounts(data);
     normalizeSavings(data);
   }
+  function normalizeSaveRows(rows) {
+    const list = (Array.isArray(rows) ? rows : []).map(function (row) {
+      row = row && typeof row === 'object' ? row : {};
+      return {
+        id: row.id || uid('s'),
+        date: normalizeDate(row.date) || '',
+        amount: row.amount === '' || row.amount == null ? '' : moneyNum(row.amount)
+      };
+    });
+    if (!list.length) list.push({ id: uid('s'), date: '', amount: '' });
+    return list;
+  }
   function normalizeSavings(data) {
-    const book = data.savings && typeof data.savings === 'object' ? data.savings : {};
-    const rows = Array.isArray(book.rows) ? book.rows : [];
-    data.savings = {
-      title: String(book.title || '每月存款'),
-      rows: rows.map(function (row) {
-        row = row && typeof row === 'object' ? row : {};
-        return {
-          id: row.id || uid('s'),
-          date: normalizeDate(row.date) || '',
-          amount: row.amount === '' || row.amount == null ? '' : moneyNum(row.amount)
-        };
-      })
-    };
-    if (!data.savings.rows.length) data.savings.rows.push({ id: uid('s'), date: '', amount: '' });
+    const raw = data.savings && typeof data.savings === 'object' ? data.savings : {};
+    const source = Array.isArray(raw.books) ? raw.books : [{ id: raw.id, title: raw.title, rows: raw.rows }];
+    const books = source.map(function (book) {
+      book = book && typeof book === 'object' ? book : {};
+      return { id: book.id || uid('b'), title: String(book.title || ''), rows: normalizeSaveRows(book.rows) };
+    });
+    if (!books.length) books.push({ id: uid('b'), title: '每月存款', rows: normalizeSaveRows([]) });
+    if (!books[0].title && books.length === 1 && !Array.isArray(raw.books)) books[0].title = '每月存款';
+    data.savings = { books: books };
   }
   function syncChargeAccounts(data) {
     data = data || state;
@@ -1162,7 +1180,10 @@
     if (state.currentAccountId !== 'all' && !state.accounts.some(function (a) { return a.id === state.currentAccountId; })) {
       state.currentAccountId = state.accounts[0].id;
     }
-    if (settleStoredExpired() || syncChargeAccounts(state)) persist();
+    if (settleStoredExpired() || syncChargeAccounts(state)) {
+      if (!cloudCfg() || cloudBooted) persist();
+      else pendingEnsurePersist = true;
+    }
   }
   function settleStoredExpired() {
     const today = todayStr();
@@ -1205,15 +1226,16 @@
     const search = active === 'home'
       ? '<input id="q" class="top-search" type="search" placeholder="搜索套餐、礼包" aria-label="搜索套餐、礼包" value="' + esc(ui.q) + '">'
       : '';
-    return '<header class="top"><div class="top-row"><div class="brand-line"><div class="brand"><div class="logo">券</div><div><h1>card</h1><p>' + (cloudCfg() ? '网页版·已开云端同步' : '网页版·数据只在本机') + '</p></div></div>' +
-      '<button type="button" class="save-entry" data-act="open-save" aria-label="存款" title="存款"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18"/><path d="M16 15h2"/></svg></button></div>' +
-      '<div class="top-side">' + search +
-      '<nav class="nav">' +
+    const nav = active === 'save' ? '' : '<nav class="nav">' +
       '<button type="button" class="' + (active === 'home' ? 'on' : '') + '" data-act="go" data-hash="#/">保单' + (state.projects || []).length + '</button>' +
       '<button type="button" class="' + (active === 'accounts' ? 'on' : '') + '" data-act="go" data-hash="#/accounts">账号' + (state.accounts || []).length + '</button>' +
       '<button type="button" class="' + (active === 'data' ? 'on' : '') + '" data-act="go" data-hash="#/data">数据</button>' +
       '<button type="button" data-act="theme">' + (document.documentElement.getAttribute('data-theme') === 'dark' ? '白天' : '黑夜') + '</button>' +
-      '</nav></div></div>';
+      '</nav>';
+    const side = search || nav ? '<div class="top-side">' + search + nav + '</div>' : '';
+    return '<header class="top"><div class="top-row"><div class="brand-line"><div class="brand"><div class="logo">券</div><div><h1>card</h1><p>' + (cloudCfg() ? '网页版·已开云端同步' : '网页版·数据只在本机') + '</p></div></div>' +
+      '<button type="button" class="save-entry" data-act="open-save" aria-label="存款" title="存款"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18"/><path d="M16 15h2"/></svg></button></div>' +
+      side + '</div>';
   }
   function statButtons(st) {
     const items = [
@@ -1262,9 +1284,48 @@
     normalizeSavings(state);
     return state.savings;
   }
+  function saveBookOf(id) {
+    return ensureSavings().books.find(function (book) { return book.id === id; }) || null;
+  }
+  function prevSaveMonth(date) {
+    const ym = String(date || '').slice(0, 7);
+    const y = Number(ym.slice(0, 4));
+    const m = Number(ym.slice(5, 7));
+    if (!y || !m) return '';
+    const d = new Date(Date.UTC(y, m - 2, 1));
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  }
+  function saveMonthTotal(book, ym) {
+    let found = false;
+    let sum = 0;
+    (book.rows || []).forEach(function (row) {
+      if (String(row.date || '').slice(0, 7) !== ym) return;
+      if (row.amount === '' || row.amount == null) return;
+      found = true;
+      sum += moneyNum(row.amount);
+    });
+    return found ? roundMoney(sum) : null;
+  }
+  function saveDeltaText(book, row) {
+    if (!book || !row || !row.date || row.amount === '' || row.amount == null) return '';
+    const prev = saveMonthTotal(book, prevSaveMonth(row.date));
+    if (prev == null) return '';
+    return String(roundMoney(moneyNum(row.amount) - prev));
+  }
+  function refreshSaveDeltas() {
+    const books = ensureSavings().books;
+    document.querySelectorAll('.save-delta').forEach(function (el) {
+      const book = books.find(function (item) { return item.id === el.dataset.book; });
+      const row = book && book.rows.find(function (item) { return item.id === el.dataset.id; });
+      const text = saveDeltaText(book, row);
+      el.textContent = text;
+      el.classList.toggle('down', text.charAt(0) === '-');
+    });
+  }
   function rememberSaveField(el) {
     if (!el || !el.dataset || !el.dataset.save) return;
-    const book = ensureSavings();
+    const book = saveBookOf(el.dataset.book);
+    if (!book) return;
     if (el.dataset.save === 'title') {
       book.title = el.value;
       persist();
@@ -1275,6 +1336,7 @@
     if (el.dataset.save === 'date') row.date = normalizeDate(el.value) || '';
     if (el.dataset.save === 'amount') row.amount = el.value === '' ? '' : moneyNum(el.value);
     persist();
+    refreshSaveDeltas();
   }
   async function openSavePage() {
     if (!savingsUnlocked()) {
@@ -1296,19 +1358,26 @@
       }
       storageSet(SAVE_UNLOCK, '1');
     }
+    if (cloudCfg()) {
+      try { await reconcileCloud(); } catch (e) { setCloudStatus(cloudErr(e)); }
+    }
     ensureSavings();
     go('#/save');
   }
   function pageSave() {
-    const book = ensureSavings();
-    const rows = book.rows.map(function (row) {
-      return '<div class="save-row"><input type="date" data-save="date" data-id="' + esc(row.id) + '" aria-label="日期" value="' + esc(row.date || '') + '">' +
-        '<input type="number" min="0" step="0.01" inputmode="decimal" data-save="amount" data-id="' + esc(row.id) + '" aria-label="金额" placeholder="金额" value="' + esc(row.amount === '' ? '' : row.amount) + '"></div>';
+    const books = ensureSavings().books.map(function (book) {
+      const rows = book.rows.map(function (row) {
+        const delta = saveDeltaText(book, row);
+        return '<div class="save-row"><input type="date" data-save="date" data-book="' + esc(book.id) + '" data-id="' + esc(row.id) + '" aria-label="日期" value="' + esc(row.date || '') + '">' +
+          '<input type="number" min="0" step="0.01" inputmode="decimal" data-save="amount" data-book="' + esc(book.id) + '" data-id="' + esc(row.id) + '" aria-label="金额" placeholder="金额" value="' + esc(row.amount === '' ? '' : row.amount) + '">' +
+          '<span class="save-delta' + (delta.charAt(0) === '-' ? ' down' : '') + '" data-book="' + esc(book.id) + '" data-id="' + esc(row.id) + '" aria-label="比上个月多的钱">' + esc(delta) + '</span></div>';
+      }).join('');
+      return '<div class="card pad save-book"><input class="save-title" data-save="title" data-book="' + esc(book.id) + '" aria-label="存款标题" placeholder="标题" value="' + esc(book.title) + '">' +
+        '<div class="save-list" style="margin-top:14px">' + rows + '</div>' +
+        '<button type="button" class="btn primary" data-act="save-add" data-id="' + esc(book.id) + '">增加</button></div>';
     }).join('');
-    return headerHTML('home') + '</header><div class="section"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
-      '<div class="card pad"><input class="save-title" data-save="title" aria-label="存款标题" value="' + esc(book.title) + '">' +
-      '<div class="save-list" style="margin-top:14px">' + rows + '</div>' +
-      '<button type="button" class="btn primary" data-act="save-add">增加</button></div></div>';
+    return headerHTML('save') + '</header><div class="section"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
+      '<button type="button" class="btn primary save-add-book" data-act="save-book-add">增加一项</button>' + books + '</div>';
   }
   function pageCharge() {
     syncChargeAccounts(state);
@@ -2433,7 +2502,15 @@
     if (act === 'go') return go(el.dataset.hash || '#/');
     if (act === 'open-save') return openSavePage();
     if (act === 'save-add') {
-      ensureSavings().rows.push({ id: uid('s'), date: '', amount: '' });
+      const book = saveBookOf(id);
+      if (!book) return;
+      book.rows.push({ id: uid('s'), date: '', amount: '' });
+      persist();
+      render();
+      return;
+    }
+    if (act === 'save-book-add') {
+      ensureSavings().books.unshift({ id: uid('b'), title: '', rows: [{ id: uid('s'), date: '', amount: '' }] });
       persist();
       render();
       return;
@@ -2788,6 +2865,10 @@
 
   document.body.addEventListener('click', function (e) {
     const node = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+    const dateEl = node && node.closest && node.closest('input[type="date"][data-save="date"]');
+    if (dateEl && typeof dateEl.showPicker === 'function') {
+      try { dateEl.showPicker(); } catch (err) {}
+    }
     const el = node && node.closest('[data-act]');
     if (!el) return;
     onAct(el.dataset.act, el).catch(function (err) {
@@ -3460,14 +3541,30 @@
     const mismatchMoney = projectMoney(mismatch, '2026-11-30', true);
     eq(mismatchMoney.cashed, 20, 'mismatch-cashed');
     eq(roundMoney(mismatchMoney.spent + mismatchMoney.profit - mismatchMoney.remain), 80, 'mismatch-formula');
+    const saveNorm = { savings: { title: '2026', rows: [{ id: 's1', date: '2026-11-20', amount: 100 }, { id: 's2', date: '2026-12-22', amount: 80 }] } };
+    normalizeSavings(saveNorm);
+    eq(saveNorm.savings.books.length, 1, 'save-migrate-books');
+    eq(saveNorm.savings.books[0].title, '2026', 'save-migrate-title');
+    eq(saveDeltaText(saveNorm.savings.books[0], saveNorm.savings.books[0].rows[1]), '-20', 'save-delta-neg');
+    saveNorm.savings.books[0].rows[1].amount = 111;
+    eq(saveDeltaText(saveNorm.savings.books[0], saveNorm.savings.books[0].rows[1]), '11', 'save-delta-pos');
     return errs;
   }
 
   window.HCZ = { addMonths: addMonths, expireOf: expireOf, issueOf: issueOf, cardStatus: cardStatus, parseTable: parseTable, buildPolicyRows: buildPolicyRows, buildDetailRows: buildDetailRows, sheetXml: sheetXml, parseSheetXml: parseSheetXml, makeXlsx: makeXlsx, readXlsxAll: readXlsxAll, state: function () { return state; } };
   async function initCloud() {
-    if (!cloudCfg()) { askCloudCode(); return; }
+    if (!cloudCfg()) {
+      cloudBooted = true;
+      if (pendingEnsurePersist) { pendingEnsurePersist = false; persist(); }
+      askCloudCode();
+      return;
+    }
     try { await reconcileCloud(); }
     catch (e) { setCloudStatus(cloudErr(e)); render(); }
+    cloudBooted = true;
+    if (pendingEnsurePersist) { pendingEnsurePersist = false; persist(); }
+    ensure();
+    render();
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible' || !cloudCfg()) return;

@@ -109,7 +109,9 @@
   }
   .save-book { margin-top: 12px; }
   .save-book + .save-book { margin-top: 16px; }
-  .save-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .save-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .save-toolbar .back { padding: 0; }
+  .save-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 6px; margin-bottom: 6px; align-items: center; }
   .save-row input {
     border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; height: 34px;
     background: var(--input); color: var(--ink); width: 100%; min-width: 0; font-size: 13px;
@@ -117,7 +119,7 @@
   .save-row input[type="date"] { cursor: pointer; }
   .save-delta { min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
   .save-delta.down { color: var(--red); }
-  .save-add-book { margin-bottom: 4px; }
+  .save-del { border: 0; background: transparent; color: var(--red); padding: 0 2px; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .logo {
     width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.16);
     display: grid; place-items: center; font-weight: 700; flex: none;
@@ -326,9 +328,10 @@
     .top-side { align-items: stretch; width: 100%; }
     .top-search { width: 100%; }
     .nav { justify-content: flex-start; }
-    .save-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, .75fr) auto; }
+    .save-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; }
     .save-row input { height: 32px; padding: 4px 6px; font-size: 12px; }
     .save-delta { font-size: 13px; min-width: 2em; }
+    .save-del { font-size: 12px; }
     .dialog { width: 100%; max-height: 100%; height: 100%; margin: 0; border-radius: 0; }
   }
 </style>
@@ -1370,14 +1373,15 @@
         const delta = saveDeltaText(book, row);
         return '<div class="save-row"><input type="date" data-save="date" data-book="' + esc(book.id) + '" data-id="' + esc(row.id) + '" aria-label="日期" value="' + esc(row.date || '') + '">' +
           '<input type="number" min="0" step="0.01" inputmode="decimal" data-save="amount" data-book="' + esc(book.id) + '" data-id="' + esc(row.id) + '" aria-label="金额" placeholder="金额" value="' + esc(row.amount === '' ? '' : row.amount) + '">' +
-          '<span class="save-delta' + (delta.charAt(0) === '-' ? ' down' : '') + '" data-book="' + esc(book.id) + '" data-id="' + esc(row.id) + '" aria-label="比上个月多的钱">' + esc(delta) + '</span></div>';
+          '<span class="save-delta' + (delta.charAt(0) === '-' ? ' down' : '') + '" data-book="' + esc(book.id) + '" data-id="' + esc(row.id) + '" aria-label="比上个月多的钱">' + esc(delta) + '</span>' +
+          '<button type="button" class="save-del" data-act="save-del" data-book="' + esc(book.id) + '" data-id="' + esc(row.id) + '" aria-label="删除这一列">删除</button></div>';
       }).join('');
       return '<div class="card pad save-book"><input class="save-title" data-save="title" data-book="' + esc(book.id) + '" aria-label="存款标题" placeholder="标题" value="' + esc(book.title) + '">' +
         '<div class="save-list" style="margin-top:14px">' + rows + '</div>' +
         '<button type="button" class="btn primary" data-act="save-add" data-id="' + esc(book.id) + '">增加</button></div>';
     }).join('');
-    return headerHTML('save') + '</header><div class="section"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
-      '<button type="button" class="btn primary save-add-book" data-act="save-book-add">增加一项</button>' + books + '</div>';
+    return '<div class="section"><div class="save-toolbar"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
+      '<button type="button" class="btn primary" data-act="save-book-add">增加一项</button></div>' + books + '</div>';
   }
   function pageCharge() {
     syncChargeAccounts(state);
@@ -2511,6 +2515,15 @@
     }
     if (act === 'save-book-add') {
       ensureSavings().books.unshift({ id: uid('b'), title: '', rows: [{ id: uid('s'), date: '', amount: '' }] });
+      persist();
+      render();
+      return;
+    }
+    if (act === 'save-del') {
+      const book = saveBookOf(el.dataset.book);
+      if (!book) return;
+      book.rows = book.rows.filter(function (row) { return row.id !== id; });
+      if (!book.rows.length) book.rows.push({ id: uid('s'), date: '', amount: '' });
       persist();
       render();
       return;

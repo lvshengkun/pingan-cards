@@ -959,15 +959,16 @@
   }
   function moneyBar() {
     const t = moneyOfAll();
-    const useBtn = monthCashableCount()
-      ? '<button type="button" class="btn ghost" data-act="use-month">使用本月卡券</button>'
-      : (state.currentAccountId === 'all' ? '<button type="button" class="btn ghost" data-act="month-cashed">已变现</button>' : '');
+    const canUseMonth = monthCashableCount();
+    const useBtn = canUseMonth ? '<button type="button" class="btn ghost" data-act="use-month">使用本月卡券</button>' : '';
     let cells = '<div><b>' + shownMoney(t.cost) + '</b><span>总支出</span></div>' +
       '<div class="' + (t.profit < 0 ? 'down' : '') + '"><b>' + shownMoney(t.profit) + '</b><span>总利润</span></div>' +
       '<div><b>' + shownMoney(t.remain) + '</b><span>剩余变现</span></div>';
+    const showCashedAfterNext = !canUseMonth && state.currentAccountId === 'all';
     if (t.monthOpen) cells += '<div><b>' + shownMoney(t.monthOpen) + '</b><span>本月可变现金额</span></div>';
-    if (t.monthUsed) cells += '<div><b>' + shownMoney(t.monthUsed) + '</b><span>本月已变现</span></div>';
+    if (t.monthUsed && !showCashedAfterNext) cells += '<div><b>' + shownMoney(t.monthUsed) + '</b><span>本月已变现</span></div>';
     if (t.monthNext) cells += '<div><b>' + shownMoney(t.monthNext) + '</b><span>下月可变现</span></div>';
+    if (showCashedAfterNext) cells += '<div><b>' + shownMoney(t.monthUsed) + '</b><span>已变现</span></div>';
     const eyeLabel = ui.hideMoney ? '显示金额' : '隐藏金额';
     return '<section class="card money-card"><div class="money-head"><div class="money-label">' + esc(moneyScopeLabel()) +
       '<button type="button" class="money-eye" data-act="toggle-money" aria-label="' + eyeLabel + '" title="' + eyeLabel + '">' + eyeIcon() + '</button></div><div class="money-actions">' + useBtn +
@@ -2370,11 +2371,6 @@
       persist();
       toast('已删除');
       go('#/');
-      return;
-    }
-    if (act === 'month-cashed') {
-      const t = moneyOfAll();
-      toast(t.monthUsed ? ('本月已变现 ' + yuan(t.monthUsed)) : '本月暂无已变现');
       return;
     }
     if (act === 'use-month') {

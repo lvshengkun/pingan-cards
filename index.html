@@ -111,13 +111,13 @@
   .save-book + .save-book { margin-top: 16px; }
   .save-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .save-toolbar .back { padding: 0; }
-  .save-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .save-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 6.5ch auto; gap: 6px; margin-bottom: 6px; align-items: center; }
   .save-row input {
     border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; height: 34px;
     background: var(--input); color: var(--ink); width: 100%; min-width: 0; font-size: 13px;
   }
   .save-row input[type="date"] { cursor: pointer; }
-  .save-delta { min-width: 2.4em; min-height: 1.2em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .save-delta { width: 6.5ch; min-width: 6.5ch; min-height: 1.2em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); white-space: nowrap; }
   .save-delta.down { color: var(--red); }
   .save-del { border: 0; background: transparent; color: var(--red); padding: 0 2px; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .logo {
@@ -328,9 +328,9 @@
     .top-side { align-items: stretch; width: 100%; }
     .top-search { width: 100%; }
     .nav { justify-content: flex-start; }
-    .save-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+    .save-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 6.5ch auto; }
     .save-row input { height: 32px; padding: 4px 6px; font-size: 12px; }
-    .save-delta { font-size: 13px; min-width: 2em; }
+    .save-delta { font-size: 13px; width: 6.5ch; min-width: 6.5ch; }
     .save-del { font-size: 12px; }
     .dialog { width: 100%; max-height: 100%; height: 100%; margin: 0; border-radius: 0; }
   }

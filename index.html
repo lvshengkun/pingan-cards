@@ -117,7 +117,7 @@
     background: var(--input); color: var(--ink); width: 100%; min-width: 0; font-size: 13px;
   }
   .save-row input[type="date"] { cursor: pointer; }
-  .save-delta { min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
+  .save-delta { min-width: 2.4em; min-height: 1.2em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); white-space: nowrap; }
   .save-delta.down { color: var(--red); }
   .save-del { border: 0; background: transparent; color: var(--red); padding: 0 2px; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .logo {
@@ -1309,9 +1309,32 @@
     });
     return found ? roundMoney(sum) : null;
   }
+  function saveEarlierMonthTotal(book, row) {
+    const ym = String(row.date || '').slice(0, 7);
+    let best = '';
+    (book.rows || []).forEach(function (item) {
+      const itemYm = String(item.date || '').slice(0, 7);
+      if (!itemYm || itemYm >= ym) return;
+      if (item.amount === '' || item.amount == null) return;
+      if (!best || itemYm > best) best = itemYm;
+    });
+    return best ? saveMonthTotal(book, best) : null;
+  }
   function saveDeltaText(book, row) {
-    if (!book || !row || !row.date || row.amount === '' || row.amount == null) return '';
-    const prev = saveMonthTotal(book, prevSaveMonth(row.date));
+    if (!book || !row || row.amount === '' || row.amount == null) return '';
+    let prev = null;
+    if (row.date) {
+      prev = saveMonthTotal(book, prevSaveMonth(row.date));
+      if (prev == null) prev = saveEarlierMonthTotal(book, row);
+    }
+    if (prev == null) {
+      const idx = book.rows.indexOf(row);
+      for (let i = idx - 1; i >= 0; i--) {
+        if (book.rows[i].amount === '' || book.rows[i].amount == null) continue;
+        prev = moneyNum(book.rows[i].amount);
+        break;
+      }
+    }
     if (prev == null) return '';
     return String(roundMoney(moneyNum(row.amount) - prev));
   }
@@ -3561,6 +3584,9 @@
     eq(saveDeltaText(saveNorm.savings.books[0], saveNorm.savings.books[0].rows[1]), '-20', 'save-delta-neg');
     saveNorm.savings.books[0].rows[1].amount = 111;
     eq(saveDeltaText(saveNorm.savings.books[0], saveNorm.savings.books[0].rows[1]), '11', 'save-delta-pos');
+    const skipNorm = { savings: { books: [{ id: 'b1', title: '2026', rows: [{ id: 's1', date: '2026-10-20', amount: 100 }, { id: 's2', date: '2026-12-22', amount: 80 }] }] } };
+    normalizeSavings(skipNorm);
+    eq(saveDeltaText(skipNorm.savings.books[0], skipNorm.savings.books[0].rows[1]), '-20', 'save-delta-skip');
     return errs;
   }
 

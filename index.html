@@ -959,7 +959,9 @@
   }
   function moneyBar() {
     const t = moneyOfAll();
-    const useBtn = monthCashableCount() ? '<button type="button" class="btn ghost" data-act="use-month">使用本月卡券</button>' : '';
+    const useBtn = monthCashableCount()
+      ? '<button type="button" class="btn ghost" data-act="use-month">使用本月卡券</button>'
+      : (state.currentAccountId === 'all' ? '<button type="button" class="btn ghost" data-act="month-cashed">已变现</button>' : '');
     let cells = '<div><b>' + shownMoney(t.cost) + '</b><span>总支出</span></div>' +
       '<div class="' + (t.profit < 0 ? 'down' : '') + '"><b>' + shownMoney(t.profit) + '</b><span>总利润</span></div>' +
       '<div><b>' + shownMoney(t.remain) + '</b><span>剩余变现</span></div>';
@@ -2368,6 +2370,11 @@
       persist();
       toast('已删除');
       go('#/');
+      return;
+    }
+    if (act === 'month-cashed') {
+      const t = moneyOfAll();
+      toast(t.monthUsed ? ('本月已变现 ' + yuan(t.monthUsed)) : '本月暂无已变现');
       return;
     }
     if (act === 'use-month') {

@@ -191,11 +191,15 @@
   }
   .gift:first-child { border-top: 0; }
   .gift-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
-  .gift-head .ops { align-items: flex-end; justify-content: flex-end; margin-left: auto; }
+  .gift-head .ops { align-items: flex-end; justify-content: flex-end; margin-left: auto; flex-wrap: nowrap; max-width: 100%; gap: 6px; }
   .gift-head .ops .field { flex: none; }
-  .gift-head .ops .field input { width: auto; }
-  .gift-use-btns { display: flex; gap: 6px; flex: none; }
-  .gift-head .ops .btn { white-space: nowrap; }
+  .gift-head .ops .field input { width: auto; padding: 8px 8px; }
+  .gift-use-btns { display: flex; gap: 4px; flex: none; }
+  .gift-head .ops .btn { white-space: nowrap; padding: 5px 7px; font-size: 12px; }
+  @media (max-width: 360px) {
+    .gift-head .ops .field input { padding: 6px 6px; font-size: 12px; }
+    .gift-head .ops .btn { padding: 4px 6px; font-size: 11px; }
+  }
   .kv { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--sub); }
   .field input, .field select, .field textarea, .inline input, .inline select, textarea.code {
@@ -1275,8 +1279,8 @@
     const scale = copies > 1 ? ('一份每月 ' + monthStep(g) + ' 张、共 ' + g.qty + ' 张·' + copies + ' 份·实际每月 ' + step + ' 张、共 ' + total + ' 张') : ('共 ' + total + ' 张·每月 ' + step + ' 张');
     return '<section class="gift"><div class="gift-head"><div><h2 style="margin:0;font-size:16px">' + esc(g.name) + '</h2><p class="muted">' + who + scale + '·已用 ' + slot.used + '·还可兑现 ' + cashN + ' 张<br>单张售价 ' + yuan(g.price) + '·剩余可变现 ' + yuan(remainCash(view, slot)) + '<br>' + esc(now) + '</p></div>' +
       '<div class="ops"><label class="field">当前发放<input type="date" data-act="anchor" data-id="' + esc(p.id) + '" data-gi="' + gi + '"' + accAttr + ' value="' + esc(slot.anchor || '') + '"></label>' +
-      '<div class="gift-use-btns"><button type="button" class="btn small" data-act="use" data-id="' + esc(p.id) + '" data-gi="' + gi + '"' + accAttr + (usedUp ? ' disabled' : '') + '>使用这一张</button>' +
-      (slot.used > 0 ? '<button type="button" class="btn small" data-act="undo" data-id="' + esc(p.id) + '" data-gi="' + gi + '"' + accAttr + '>撤销上一张</button>' : '') +
+      '<div class="gift-use-btns"><button type="button" class="btn small ghost" data-act="use" data-id="' + esc(p.id) + '" data-gi="' + gi + '"' + accAttr + (usedUp ? ' disabled' : '') + '>使用这一张</button>' +
+      (slot.used > 0 ? '<button type="button" class="btn small ghost" data-act="undo" data-id="' + esc(p.id) + '" data-gi="' + gi + '"' + accAttr + '>撤销上一张</button>' : '') +
       '</div></div></div>' +
       desk + mob + '</section>';
   }

@@ -191,10 +191,10 @@
   }
   .gift:first-child { border-top: 0; }
   .gift-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
-  .gift-head .ops { align-items: flex-end; justify-content: flex-end; margin-left: auto; flex-wrap: nowrap; max-width: 100%; gap: 6px; }
-  .gift-head .ops .field { flex: none; }
-  .gift-head .ops .field input { width: auto; padding: 8px 8px; }
-  .gift-use-btns { display: flex; gap: 4px; flex: none; }
+  .gift-head .ops { align-items: flex-end; justify-content: space-between; width: 100%; flex-wrap: nowrap; max-width: 100%; gap: 6px; }
+  .gift-head .ops .field { flex: none; align-items: flex-start; text-align: left; }
+  .gift-head .ops .field input { width: auto; padding: 8px 8px; text-align: left; }
+  .gift-use-btns { display: flex; gap: 4px; flex: none; margin-left: auto; }
   .gift-head .ops .btn { white-space: nowrap; padding: 5px 7px; font-size: 12px; }
   @media (max-width: 360px) {
     .gift-head .ops .field input { padding: 6px 6px; font-size: 12px; }

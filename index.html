@@ -648,31 +648,40 @@
     gift.anchor = next;
     return next;
   }
-  function skipExpired(slot, view, gift, today) {
+  function clearSkipLogs(slot) {
+    let changed = false;
+    (slot.log || []).forEach(function (x) {
+      if (x && x.skip) { delete x.skip; changed = true; }
+    });
+    return changed;
+  }
+  function markExpiredUsed(slot, view, gift, today) {
     const qty = actualQty(view, gift);
     const step = actualStep(view, gift);
-    if ((slot.used | 0) >= qty) return;
+    if ((slot.used | 0) >= qty) return false;
     const k = slot.used + 1;
+    if (cardStatus(view, slot, k, today) !== 'expired') return false;
     const issue = issueOf(slot, k, view) || slot.anchor || today;
     const exp = expireOf(view, slot, k);
     slot.log = slot.log || [];
-    slot.log.push({ k: k, date: exp || today, issue: issue, skip: true });
+    slot.log.push({ k: k, date: exp || today, issue: issue });
     slot.used += 1;
-    if (slot.used % step !== 0) return;
-    const next = addMonths(slot.anchor || issue, 1);
-    if (next) slot.anchor = next;
-  }
-  function laterCashable(view, slot, gift, today) {
-    const total = actualQty(view, gift);
-    for (let k = (slot.used | 0) + 2; k <= total; k++) {
-      const st = cardStatus(view, slot, k, today);
-      if (st === 'usable' || st === 'soon' || st === 'today') return true;
-      if (st !== 'expired') return false;
+    if (slot.used % step === 0) {
+      const next = addMonths(slot.anchor || issue, 1);
+      if (next) slot.anchor = next;
     }
-    return false;
+    return true;
+  }
+  function settleExpired(view, gift, slot, today) {
+    today = today || todayStr();
+    let n = 0;
+    let guard = 0;
+    while (guard++ < 600 && markExpiredUsed(slot, view, gift, today)) n += 1;
+    return n;
   }
   function settleMonth(view, gift, slot, today) {
     today = today || todayStr();
+    settleExpired(view, gift, slot, today);
     let n = 0;
     let guard = 0;
     while (guard++ < 600) {
@@ -682,10 +691,6 @@
       if (st === 'usable' || st === 'soon' || st === 'today') {
         useCurrent(slot, today, view);
         n += 1;
-        continue;
-      }
-      if (st === 'expired' && laterCashable(view, slot, gift, today)) {
-        skipExpired(slot, view, gift, today);
         continue;
       }
       break;
@@ -1124,7 +1129,26 @@
     if (state.currentAccountId !== 'all' && !state.accounts.some(function (a) { return a.id === state.currentAccountId; })) {
       state.currentAccountId = state.accounts[0].id;
     }
-    if (syncChargeAccounts(state)) persist();
+    if (settleStoredExpired() || syncChargeAccounts(state)) persist();
+  }
+  function settleStoredExpired() {
+    const today = todayStr();
+    let changed = false;
+    (state.projects || []).forEach(function (p) {
+      const ids = accountIdsOf(p);
+      (p.series || []).forEach(function (g) {
+        const slots = ids.length ? ids.map(function (id, i) {
+          const existed = g.holders && g.holders[id];
+          return { view: viewOf(p, id), slot: ensureHolder(g, id, !existed && i === 0) };
+        }) : [{ view: p, slot: g }];
+        slots.forEach(function (item) {
+          if (clearSkipLogs(item.slot)) changed = true;
+          if (settleExpired(item.view, g, item.slot, today)) changed = true;
+        });
+        if (ids.length) mirrorPrimary(p, g);
+      });
+    });
+    return changed;
   }
   function load() {
     try {
@@ -1260,7 +1284,7 @@
       '<div class="grid-2"><label class="field">投保日期<input type="date" data-act="first" data-id="' + esc(p.id) + '" value="' + esc(p.firstIssue || '') + '"></label>' +
       '<label class="field">有效期(月)<input type="number" min="1" data-act="valid" data-id="' + esc(p.id) + '" value="' + esc(p.validMonths) + '"></label></div>' +
       (p.note ? '<p class="muted">备注：' + esc(p.note) + '</p>' : '') +
-      '<p class="help">每张卡券在自己那个月的月初生效、月末失效。到期日早于今天的卡券显示为已使用，发放日晚于今天的显示为未发放；手动点过已使用的仍算已使用。剩余变现只计算还没到期、也还没使用的卡券金额。礼包里的每月张数按一份填写。每个账号的购买份数分开计算，使用一张只减少这个账号的张数。同一个月的实际张数用完后才顺延到下月。</p></div>' +
+      '<p class="help">每张卡券在自己那个月的月初生效、月末失效。到期日早于今天、又没有手动点过使用的卡券，会按到期日记为已使用。发放日晚于今天的显示为未发放。剩余变现只计算还没到期、也还没使用的卡券金额。礼包里的每月张数按一份填写。每个账号的购买份数分开计算，使用一张只减少这个账号的张数。同一个月的实际张数用完后才顺延到下月。</p></div>' +
       '<div class="card section">' + (gifts || '<div class="empty">还没有礼包</div>') + '</div></div>';
   }
   function giftBlock(p, g, gi, accountId) {
@@ -3257,10 +3281,12 @@
     eq(projectMoney(lateP, '2026-11-30', true).monthNext, 10, 'late-next');
     eq(settleMonth(viewOf(lateP, 'a'), lateG, lateG.holders.a, '2026-11-30'), 1, 'late-settle');
     mirrorPrimary(lateP, lateG);
-    eq(cardStatus(viewOf(lateP, 'a'), lateG.holders.a, 1, '2026-11-30'), 'expired', 'late-skip');
+    eq(cardStatus(viewOf(lateP, 'a'), lateG.holders.a, 1, '2026-11-30'), 'used', 'late-auto');
     eq(cardStatus(viewOf(lateP, 'a'), lateG.holders.a, 2, '2026-11-30'), 'used', 'late-used');
+    eq(lateG.holders.a.log[0].skip, undefined, 'late-noskip');
+    eq(lateG.holders.a.log[0].date, '2026-10-31', 'late-date');
     eq(projectMoney(lateP, '2026-11-30', true).monthUsed, 10, 'late-cash');
-    eq(projectMoney(lateP, '2026-11-30', true).cashed, 10, 'late-cashed');
+    eq(projectMoney(lateP, '2026-11-30', true).cashed, 20, 'late-cashed');
     eq(projectMoney(lateP, '2026-11-30', true).monthOpen, 0, 'late-open');
     eq(lateG.holders.a.anchor, '2026-12-15', 'late-anchor');
     const freeP = { validMonths: 1, copies: 1, cost: 0, cash: 0, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [] };
@@ -3309,6 +3335,21 @@
     trimGift(importedP, importedG);
     eq(projectMoney(importedP, '2026-11-30', true).monthUsed, 0, 'imp-month');
     eq(projectMoney(importedP, '2026-11-30', true).cashed, 20, 'imp-cashed');
+    const goneP = { validMonths: 1, copies: 1, cost: 10, cash: 20, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [] };
+    const goneG = blankGift('券', 2, 0, '2026-09-15', 1, 10);
+    goneP.series = [goneG];
+    trimGift(goneP, goneG);
+    eq(settleExpired(viewOf(goneP, 'a'), goneG, goneG.holders.a, '2026-11-30'), 2, 'gone-n');
+    mirrorPrimary(goneP, goneG);
+    eq(projectMoney(goneP, '2026-11-30', true).remain, 0, 'gone-remain');
+    eq(projectMoney(goneP, '2026-11-30', true).cashed, 20, 'gone-cashed');
+    const goneMoney = projectMoney(goneP, '2026-11-30', true);
+    eq(roundMoney(goneMoney.spent + goneMoney.profit - goneMoney.remain), 20, 'formula-match');
+    const mismatch = { validMonths: 1, copies: 1, cost: 30, cash: 80, accountIds: ['a'], accountId: 'a', accountCopies: { a: 1 }, series: [blankGift('券', 2, 2, '2026-09-15', 1, 10)] };
+    trimGift(mismatch, mismatch.series[0]);
+    const mismatchMoney = projectMoney(mismatch, '2026-11-30', true);
+    eq(mismatchMoney.cashed, 20, 'mismatch-cashed');
+    eq(roundMoney(mismatchMoney.spent + mismatchMoney.profit - mismatchMoney.remain), 80, 'mismatch-formula');
     return errs;
   }
 

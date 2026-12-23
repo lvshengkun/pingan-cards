@@ -204,9 +204,9 @@
   .money-card { margin-top: 12px; padding: 12px 14px; }
   .money-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
   .money-head .btn { flex: none; }
-  .money-actions { display: flex; gap: 8px; flex-wrap: nowrap; justify-content: flex-end; }
+  .money-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; max-width: 100%; }
   .money-actions .btn { white-space: nowrap; }
-  .money-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--sub); }
+  .money-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--sub); flex: none; }
   .money-eye { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--sub); }
   .money-eye svg { width: 18px; height: 18px; display: block; }
   .charge-acc { display: grid; grid-template-columns: minmax(88px, 1fr) 92px 92px; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
@@ -285,7 +285,7 @@
     .blocks { display: block; }
     .policy { display: block; }
     .grid-2, .data-grid, .gift-edit { grid-template-columns: 1fr; }
-    .money-actions { width: 100%; gap: 6px; }
+    .money-actions { gap: 6px; }
     .money-actions .btn { padding: 8px 8px; font-size: 13px; }
     .charge-acc { grid-template-columns: 1fr 1fr; }
     .charge-acc b { grid-column: 1 / -1; }

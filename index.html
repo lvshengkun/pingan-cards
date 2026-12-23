@@ -966,7 +966,7 @@
       '<div><b>' + shownMoney(t.remain) + '</b><span>剩余变现</span></div>';
     const showCashedAfterNext = !canUseMonth && state.currentAccountId === 'all';
     if (t.monthOpen) cells += '<div><b>' + shownMoney(t.monthOpen) + '</b><span>本月可变现金额</span></div>';
-    if (t.monthUsed && !showCashedAfterNext) cells += '<div><b>' + shownMoney(t.monthUsed) + '</b><span>本月已变现</span></div>';
+    if (t.monthUsed) cells += '<div><b>' + shownMoney(t.monthUsed) + '</b><span>本月已变现</span></div>';
     if (t.monthNext) cells += '<div><b>' + shownMoney(t.monthNext) + '</b><span>下月可变现</span></div>';
     if (showCashedAfterNext) cells += '<div><b>' + shownMoney(t.monthUsed) + '</b><span>已变现</span></div>';
     const eyeLabel = ui.hideMoney ? '显示金额' : '隐藏金额';

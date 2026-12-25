@@ -1450,7 +1450,7 @@
       const t = tally(p);
       const m = projectMoney(p);
       return '<article class="card policy"><div class="policy-top"><button type="button" class="name-btn" data-act="open" data-id="' + esc(p.id) + '">' + esc(p.name + profitRateLabel(m.cost, m.cash)) + '</button>' + pill(homeStatus(p)) + '</div>' +
-        '<p class="muted sum">' + esc(seriesSummary(p)) + (p.note ? '<br>' + esc(p.note) : '') + '</p>' + priceLine(m) +
+        '<p class="muted sum">' + esc(seriesSummary(p) + '·总份数:' + scopedCopyCount(p)) + (p.note ? '<br>' + esc(p.note) : '') + '</p>' + priceLine(m) +
         '<p class="muted policy-meta">' + countLine(t) + (showAcc ? '·' + esc(accountCopiesLabel(p) || accountLabel(p)) : '') + '<br>' + esc(nearestLine(p) || '暂无可用券') + '</p>' +
         '<div class="ops"><span class="muted buy-date">购买日期' + esc(p.firstIssue || '—') + '</span><button type="button" class="btn small primary" data-act="open" data-id="' + esc(p.id) + '">详情</button><button type="button" class="btn small ghost" data-act="edit" data-id="' + esc(p.id) + '">编辑</button><button type="button" class="btn small danger" data-act="del-project" data-id="' + esc(p.id) + '">删除</button></div></article>';
     }).join('') + '</div>';

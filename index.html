@@ -2546,8 +2546,22 @@
     if (act === 'save-del') {
       const book = saveBookOf(el.dataset.book);
       if (!book) return;
-      book.rows = book.rows.filter(function (row) { return row.id !== id; });
-      if (!book.rows.length) book.rows.push({ id: uid('s'), date: '', amount: '' });
+      const row = book.rows.find(function (item) { return item.id === id; });
+      if (!row) return;
+      const bits = [];
+      if (row.date) bits.push(row.date);
+      if (row.amount !== '' && row.amount != null) bits.push(String(row.amount));
+      const ok = await openModal({
+        title: '删除这一行？',
+        text: (bits.length ? bits.join(' · ') + '。' : '') + '删除后无法恢复。',
+        danger: true,
+        okText: '删除'
+      });
+      if (!ok) return;
+      const latest = saveBookOf(el.dataset.book);
+      if (!latest) return;
+      latest.rows = latest.rows.filter(function (item) { return item.id !== id; });
+      if (!latest.rows.length) latest.rows.push({ id: uid('s'), date: '', amount: '' });
       persist();
       render();
       return;

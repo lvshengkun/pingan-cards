@@ -309,6 +309,14 @@
     max-width: calc(100% - 24px);
   }
   #toast[hidden] { display: none; }
+  body.has-save-dock .wrap { padding-bottom: 88px; }
+  body.has-save-dock #toast { bottom: 84px; }
+  .save-dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--bg); border-top: 1px solid var(--line);
+  }
+  .save-dock .btn { display: block; width: min(1120px, 100%); margin: 0 auto; height: 44px; }
   .banner { background: var(--banner-bg); color: var(--banner-ink); padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; }
   @media (max-width: 860px) {
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; }
@@ -1185,7 +1193,8 @@
       state.currentAccountId = state.accounts[0].id;
     }
     if (settleStoredExpired() || syncChargeAccounts(state)) {
-      if (!cloudCfg() || cloudBooted) persist();
+      if (holdSave) holdDirty = true;
+      else if (!cloudCfg() || cloudBooted) persist();
       else pendingEnsurePersist = true;
     }
   }
@@ -1218,8 +1227,57 @@
     normalize(state);
     ensure();
   }
+  let holdSave = false;
+  let holdDirty = false;
+  let holdHash = '';
+  let holdSnapshot = '';
+  let holdBusy = false;
+  function holdRoute(name) {
+    return name === 'charge' || name === 'save';
+  }
+  function startHold() {
+    holdSave = true;
+    holdDirty = false;
+    holdHash = location.hash || '#/';
+    holdSnapshot = JSON.stringify(state);
+  }
+  function commitHold() {
+    holdDirty = false;
+    persist({ force: true });
+    holdSnapshot = JSON.stringify(state);
+  }
+  function discardHold() {
+    try { state = JSON.parse(holdSnapshot); } catch (e) {}
+    normalize(state);
+    holdDirty = false;
+  }
+  function saveDockHTML() {
+    return '<div class="save-dock"><button type="button" class="btn primary" data-act="page-save">保存</button></div>';
+  }
+  async function guardHoldLeave() {
+    if (!holdSave || !holdDirty) {
+      holdSave = false;
+      return true;
+    }
+    const ans = await openModal({
+      title: '还没有保存',
+      text: '这些修改还没有保存。',
+      html: '<button type="button" class="btn ghost" data-act="leave-discard">不保存</button>',
+      okText: '保存',
+      cancelText: '继续编辑'
+    });
+    if (!ans) return false;
+    if (ans.discard) discardHold();
+    else commitHold();
+    holdSave = false;
+    return true;
+  }
   function persist(opts) {
     opts = opts || {};
+    if (holdSave && !opts.force) {
+      holdDirty = true;
+      return;
+    }
     if (!opts.keepTime) state.updatedAt = new Date().toISOString();
     if (!storageSet(KEY, JSON.stringify(state))) noteStorageFallback();
     if (!opts.skipSync) scheduleSync();
@@ -1405,7 +1463,7 @@
         '<button type="button" class="btn primary" data-act="save-add" data-id="' + esc(book.id) + '">增加</button></div>';
     }).join('');
     return '<div class="section"><div class="save-toolbar"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
-      '<button type="button" class="btn primary" data-act="save-book-add">增加一项</button></div>' + books + '</div>';
+      '<button type="button" class="btn primary" data-act="save-book-add">增加一项</button></div>' + books + saveDockHTML() + '</div>';
   }
   function pageCharge() {
     syncChargeAccounts(state);
@@ -1418,8 +1476,8 @@
     }).join('');
     return headerHTML('home') + '</header><div class="section"><button type="button" class="back" data-act="go" data-hash="#/">← 返回保单</button>' +
       '<div class="card pad"><div class="page-title"><h2>充电列表</h2></div>' +
-      '<p class="muted">每个账号自己登记。张数选 1 到 10 张，日期只选本月的日，默认本月最后一天。下次充电日期按登记日往后加 7 天。改完会跟着云端同步一起保存。</p>' +
-      rows + '</div></div>';
+      '<p class="muted">每个账号自己登记。张数选 1 到 10 张，日期只选本月的日，默认本月最后一天。下次充电日期按登记日往后加 7 天。全部改完后，点底部的保存。</p>' +
+      rows + '</div>' + saveDockHTML() + '</div>';
   }
   function pageHome() {
     if (ui.filter === 'soon' || ui.filter === 'today' || ui.filter === 'expired') ui.filter = 'all';
@@ -2456,8 +2514,11 @@
     else location.hash = hash;
   }
   function render() {
-    ensure();
     const route = parseHash();
+    if (!holdRoute(route.name)) holdSave = false;
+    ensure();
+    if (holdRoute(route.name) && !holdSave) startHold();
+    document.body.classList.toggle('has-save-dock', holdRoute(route.name));
     const app = document.getElementById('app');
     const focusQ = document.activeElement && document.activeElement.id === 'q';
     const qPos = focusQ ? document.activeElement.selectionStart : 0;
@@ -2527,7 +2588,18 @@
   async function onAct(act, el) {
     const id = el.dataset.id;
     const gi = el.dataset.gi;
-    if (act === 'go') return go(el.dataset.hash || '#/');
+    if (act === 'go') {
+      const hash = el.dataset.hash || '#/';
+      if (!(await guardHoldLeave())) return;
+      return go(hash);
+    }
+    if (act === 'page-save') {
+      if (!holdDirty) return toast('没有需要保存的修改');
+      commitHold();
+      toast('已保存');
+      return;
+    }
+    if (act === 'leave-discard') return closeModal({ discard: true });
     if (act === 'open-save') return openSavePage();
     if (act === 'save-add') {
       const book = saveBookOf(id);
@@ -2990,7 +3062,6 @@
       state.chargeReg[acc] = cur;
       persist();
       render();
-      toast('已保存');
       return;
     }
     if (el.dataset.act === 'anchor') {
@@ -3623,6 +3694,7 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible' || !cloudCfg()) return;
     if (location.hash.indexOf('#/edit/') === 0) return;
+    if (holdSave && holdDirty) return;
     reconcileCloud().catch(function (e) { setCloudStatus(cloudErr(e)); });
   });
 
@@ -3631,7 +3703,21 @@
   testErrs = selfTest();
   window.HCZ.errors = testErrs;
   if (testErrs.length) console.error(testErrs);
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', function () {
+    if (holdBusy) return;
+    const next = location.hash || '#/';
+    if (holdSave && holdDirty && next !== holdHash) {
+      holdBusy = true;
+      location.hash = holdHash;
+      guardHoldLeave().then(function (ok) {
+        holdBusy = false;
+        if (ok) location.hash = next;
+        else render();
+      });
+      return;
+    }
+    render();
+  });
   render();
   initSync();
   initCloud();
